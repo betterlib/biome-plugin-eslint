@@ -27,6 +27,34 @@ const disableRules = (config: Linter.Config[], rules: string[]): Linter.Config[]
   },
 ]
 
+type ConfigArrayLinter = {
+  _verifyWithFlatConfigArray?: (
+    text: string,
+    configs: Linter.Config[],
+    ...rest: unknown[]
+  ) => unknown
+}
+
+/**
+ * Returns `linter.verify()` for a fixed config.
+ *
+ * ESLint merges and validates a plain config again on every call, but uses a config array that it
+ * has already prepared as is. This keeps the one from the first call. If ESLint renames the method
+ * that receives it, linting is slower but reports the same.
+ */
+const createVerify = (linter: Linter, configs: Linter.Config[]) => {
+  let activeConfigs = configs
+  const internals = linter as ConfigArrayLinter
+  const verifyWithConfigArray = internals._verifyWithFlatConfigArray
+  if (verifyWithConfigArray) {
+    internals._verifyWithFlatConfigArray = (text, configArray, ...rest) => {
+      activeConfigs = configArray
+      return verifyWithConfigArray.call(linter, text, configArray, ...rest)
+    }
+  }
+  return (text: string, filename: string) => linter.verify(text, activeConfigs, { filename })
+}
+
 /** Creates a Biome lint rule that runs ESLint with a flat config. */
 export const createEslintRule = (
   config: Linter.Config | Linter.Config[],
@@ -34,13 +62,15 @@ export const createEslintRule = (
 ) => {
   const linter = new Linter({ cwd: resolveFromPlugin(root) })
   const configs = [config].flat()
-  const activeConfigs = disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs
+  const verify = createVerify(
+    linter,
+    disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs,
+  )
   return defineRule({
     query: ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE'),
     run: (rootNode, { filePath }) => {
       const source = restoreSource(rootNode)
-      const messages = linter.verify(source.text, activeConfigs, { filename: filePath })
-      for (const message of messages) {
+      for (const message of verify(source.text, filePath)) {
         if (isUnmatchedFile(message)) continue
         const text = message.ruleId ? `${message.message} (${message.ruleId})` : message.message
         registerDiagnostic(source.elementAt(message), toBiomeSeverity(message.severity), text)
