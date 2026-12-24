@@ -1,0 +1,173 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import biomeRules from './biome-rules.json' with { type: 'json' }
+import { buildPlugin } from './build-plugin'
+import { formatResult } from './format-result'
+import { lintWithBiome, writeFiles } from './test-utils'
+
+const require = createRequire(import.meta.url)
+
+const configSource = `
+const { readFileSync } = require('node:fs')
+const promise = require(${JSON.stringify(require.resolve('eslint-plugin-promise'))})
+
+const local = {
+  rules: {
+    'reads-file': { create: () => ({ Program: () => readFileSync('package.json') }) },
+    typed: {
+      meta: { docs: { requiresTypeChecking: true } },
+      create: () => { throw new Error('This rule needs type information.') },
+    },
+  },
+}
+
+module.exports = [
+  { plugins: { local, promise } },
+  {
+    files: ['src/lib/*.js'],
+    rules: {
+      eqeqeq: 'off',
+      'id-length': ['warn', { min: 2 }],
+      'local/typed': 'error',
+      'no-var': 'error',
+      'promise/param-names': 'error',
+    },
+  },
+  { files: ['src/reads-file.js'], rules: { 'local/reads-file': 'error' } },
+]`
+
+let directory: string
+
+const createProject = async (name: string) => {
+  const root = join(directory, name)
+  await writeFiles(root, {
+    'biome.json': JSON.stringify({ root: true, plugins: ['./plugins/eslint.js'] }),
+    'eslint.config.cjs': configSource,
+    'package.json': JSON.stringify({ type: 'module' }),
+    'src/lib/a.js': [
+      'var used = 1 // eslint-disable-line no-var',
+      'var kept = 1',
+      'const x = new Promise((ok) => ok(used))',
+      '',
+    ].join('\n'),
+    'src/other.js': '/* eslint max-depth: "error" */\nconst x = 1\n',
+    'src/reads-file.js': 'const x = 1\n',
+  })
+  return root
+}
+
+const build = (root: string, options: { keepBiomeRules?: boolean } = {}) =>
+  buildPlugin({
+    config: join(root, 'eslint.config.cjs'),
+    outfile: join(root, 'plugins/eslint.js'),
+    ...options,
+  })
+
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'biome-plugin-eslint-'))
+})
+
+afterAll(() => rm(directory, { force: true, maxRetries: 5, recursive: true }))
+
+describe.concurrent('buildPlugin', () => {
+  it('builds a plugin without the rules that Biome or missing type information rules out', async () => {
+    const root = await createProject('default')
+
+    const result = await build(root)
+    const diagnostics = await lintWithBiome(root)
+
+    expect(result).toEqual({
+      biomeRules: { 'no-var': 'suspicious/noVar' },
+      nodeModules: { [join(root, 'eslint.config.cjs')]: ['node:fs'] },
+      outfile: join(root, 'plugins/eslint.js'),
+      rules: ['id-length', 'local/reads-file', 'promise/param-names'],
+      typeAwareRules: ['local/typed'],
+    })
+    expect(
+      diagnostics.map(({ path, severity, start, message }) => [
+        path,
+        severity,
+        start,
+        message.split('\n')[0],
+      ]),
+    ).toEqual([
+      ['lib/a.js', 'warning', '3:7', "Identifier name 'x' is too short (< 2). (id-length)"],
+      [
+        'lib/a.js',
+        'error',
+        '3:24',
+        'Promise constructor parameters must be named to match "^_?resolve$" (promise/param-names)',
+      ],
+      [
+        'other.js',
+        'error',
+        '1:1',
+        'This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild. (max-depth)',
+      ],
+      [
+        'reads-file.js',
+        'error',
+        '0:0',
+        'Rule eslint errored: Error: node:fs.readFileSync is not available in Biome plugins.',
+      ],
+    ])
+  })
+
+  it('keeps the rules that Biome implements when asked to', async () => {
+    const root = await createProject('keep')
+
+    const result = await build(root, { keepBiomeRules: true })
+    const diagnostics = await lintWithBiome(root)
+
+    expect(result.biomeRules).toEqual({})
+    expect(
+      diagnostics.filter(({ message }) => message.endsWith('(no-var)')).map(({ start }) => start),
+    ).toEqual(['2:1'])
+  })
+
+  it('reports an ESLint config that does not exist', async () => {
+    await expect(buildPlugin({ config: join(directory, 'missing.js') })).rejects.toThrow(
+      'missing.js',
+    )
+  })
+})
+
+describe('formatResult', () => {
+  it('lists only the sections that apply', () => {
+    const base = {
+      biomeRules: {},
+      nodeModules: {},
+      outfile: 'out.js',
+      rules: ['a'],
+      typeAwareRules: [],
+    }
+
+    expect(formatResult(base)).toBe('Built out.js with 1 ESLint rules.')
+    expect(
+      formatResult({
+        ...base,
+        biomeRules: { 'no-var': 'suspicious/noVar' },
+        nodeModules: { plugin: ['node:fs', 'node:os'] },
+        typeAwareRules: ['ts/typed'],
+      }),
+    ).toMatch(/no-var -> suspicious\/noVar[\s\S]*ts\/typed[\s\S]*plugin: node:fs, node:os/)
+  })
+})
+
+describe('biome-rules.json', () => {
+  it('only names rules of the installed Biome version', async () => {
+    const schema = await readFile(
+      require.resolve('@biomejs/biome/configuration_schema.json'),
+      'utf8',
+    )
+
+    const missing = Object.values(biomeRules).filter(
+      (rule) => !schema.includes(`"${rule.split('/')[1]}":`),
+    )
+
+    expect(missing).toEqual([])
+  })
+})

@@ -5,7 +5,7 @@ const shared = { clean: true, dts: true, fixedExtension: true, format: 'esm' } a
 export default defineConfig([
   {
     ...shared,
-    entry: ['src/index.ts'],
+    entry: ['src/index.ts', 'src/cli.ts'],
     // Node >= 22 supports ES2024
     target: 'node22',
     platform: 'node',
