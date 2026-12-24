@@ -10,6 +10,8 @@ updates:
       - dependency-name: "@types/node"
         versions: [">=23.0.0-0"]
     groups:
+      biome:
+        patterns: ["@biomejs/*"]
       npm:
         patterns: ["*"]
   - package-ecosystem: github-actions

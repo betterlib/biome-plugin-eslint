@@ -1,33 +1,18 @@
-# <package-name>
+# biome-plugin-eslint
 
-> <package-description>
+> Run ESLint plugins inside Biome
 
-[![npm](https://img.shields.io/npm/v/<package-name>)](https://www.npmjs.com/package/<package-name>)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/<package-repo>/ci.yml?branch=main)](<package-git>/actions)
-[![GitHub](https://img.shields.io/github/license/<package-repo>)](<package-git>/blob/main/LICENSE)
-[![Node](https://img.shields.io/node/v/<package-name>)](https://www.npmjs.com/package/<package-name>)
+[![npm](https://img.shields.io/npm/v/biome-plugin-eslint)](https://www.npmjs.com/package/biome-plugin-eslint)
+[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/betterlib/biome-plugin-eslint/ci.yml?branch=main)](https://github.com/betterlib/biome-plugin-eslint/actions)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
+[![Node](https://img.shields.io/node/v/biome-plugin-eslint)](https://www.npmjs.com/package/biome-plugin-eslint)
 
-## Install
-
-```sh
-npm install <package-name>
-```
-
-## Usage
-
-<!-- Replace with a real usage example. -->
-
-```ts
-import { greet } from '<package-name>'
-```
+> [!WARNING]
+> This project is experimental and not ready for use yet.
 
 ## Requirements
 
 - Node.js >= 22
-
-## Features
-
-<!-- Some description ... -->
 
 ## Contributing
 
@@ -35,4 +20,4 @@ Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
 
 ## License
 
-Distributed under the [<package-license> License](./LICENSE).
+Licensed under either of [MIT](./LICENSE-MIT) or [Apache-2.0](./LICENSE-APACHE) at your option.
