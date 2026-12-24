@@ -1,0 +1,68 @@
+import { existsSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import type { Linter } from 'eslint'
+import { bundlePlugin, getRuntimePath } from './bundle'
+import { classifyRules } from './classify-rules'
+
+export type BuildPluginOptions = {
+  /** Path of the ESLint flat config. Defaults to `eslint.config.*` in the current directory. */
+  config?: string
+  /** Path of the Biome plugin to write. Defaults to `biome-eslint.js`. */
+  outfile?: string
+  /** Also run the ESLint rules that Biome implements itself. */
+  keepBiomeRules?: boolean
+}
+
+const findConfig = () => {
+  const path = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']
+    .map((extension) => `eslint.config.${extension}`)
+    .find((name) => existsSync(name))
+  if (!path) throw new Error('Could not find an eslint.config.* file in the current directory.')
+  return path
+}
+
+const loadConfig = async (path: string) => {
+  const { default: config }: { default: Linter.Config | Linter.Config[] } = await import(
+    pathToFileURL(path).href
+  )
+  return [config].flat()
+}
+
+/**
+ * Builds a Biome plugin that runs the rules of an ESLint flat config.
+ *
+ * Rules that Biome implements itself and rules that need type information are left out. The result
+ * lists them, along with the Node.js modules that bundled packages import, because calls to those
+ * fail inside Biome.
+ *
+ * @example
+ * const { biomeRules } = await buildPlugin({ config: 'eslint.config.js', outfile: 'biome-eslint.js' })
+ */
+export const buildPlugin = async ({
+  config = findConfig(),
+  outfile = 'biome-eslint.js',
+  keepBiomeRules,
+}: BuildPluginOptions = {}) => {
+  const configPath = resolve(config)
+  const outputDirectory = dirname(resolve(outfile))
+  const classified = classifyRules(await loadConfig(configPath), { keepBiomeRules })
+  const options = {
+    root: relative(outputDirectory, dirname(configPath)) || '.',
+    disabledRules: [...Object.keys(classified.biomeRules), ...classified.typeAwareRules],
+  }
+
+  const nodeModules = await bundlePlugin({
+    contents: `
+      import config from ${JSON.stringify(configPath)}
+      import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}
+      export const eslint = createEslintRule(config, ${JSON.stringify(options)})`,
+    coreRules: classified.rules,
+    outfile: resolve(outfile),
+    resolveDir: dirname(configPath),
+  })
+
+  return { ...classified, nodeModules, outfile }
+}
+
+export type BuildPluginResult = Awaited<ReturnType<typeof buildPlugin>>

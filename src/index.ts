@@ -1,1 +1,1 @@
-export { type BundlePluginOptions, bundlePlugin } from './bundle'
+export { type BuildPluginOptions, type BuildPluginResult, buildPlugin } from './build-plugin'

@@ -24,11 +24,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
-    },
-    "./runtime": {
-      "types": "./dist/runtime.d.mts",
-      "default": "./dist/runtime.mjs"
     }
+  },
+  "bin": {
+    "biome-plugin-eslint": "dist/cli.mjs"
   },
   "files": [
     "dist",
@@ -52,7 +51,8 @@
     "ci": "biome ci",
     "prepublishOnly": "npm run build",
     "test:scripts": "node --test scripts/release/next-version.test.js",
-    "release:version": "node scripts/release/next-version.js"
+    "release:version": "node scripts/release/next-version.js",
+    "update:biome-rules": "node scripts/update-biome-rules.js"
   },
   "dependencies": {
     "@biomejs/runtime": "2.6.12",

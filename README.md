@@ -10,9 +10,40 @@
 > [!WARNING]
 > This project is experimental and not ready for use yet.
 
+## Usage
+
+Build a Biome plugin from your ESLint flat config:
+
+```sh
+npx biome-plugin-eslint --config eslint.config.js --out-file biome-eslint.js
+```
+
+Then add it to `biome.json` and run `biome lint`:
+
+```json
+{
+  "plugins": ["./biome-eslint.js"]
+}
+```
+
+Rebuild the plugin whenever the ESLint config or an ESLint plugin changes. Run `npx biome-plugin-eslint --help` for all options.
+
+The command lists the rules it leaves out:
+
+- Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint.
+- Rules that need type information, which Biome does not provide to plugins.
+
+## Limitations
+
+- Fixes are not applied.
+- Rules that call Node.js modules, such as `node:fs`, fail with an error.
+- Files with very deep nesting, such as 20 nested callbacks, fail with an error because Biome's JavaScript engine limits recursion.
+
 ## Requirements
 
 - Node.js >= 22
+- Biome 2.6.12
+- ESLint 10.17 or a later 10.x release
 
 ## Contributing
 

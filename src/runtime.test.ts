@@ -1,70 +1,33 @@
-import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { type ESLint, Linter } from 'eslint'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { bundlePlugin } from './bundle'
-
-type BiomeDiagnostic = {
-  severity: string
-  message: string
-  location: {
-    path: string
-    start: { line: number; column: number }
-    end: { line: number; column: number }
-  }
-}
+import { bundlePlugin, getRuntimePath } from './bundle'
+import { lintWithBiome, writeFiles } from './test-utils'
 
 const require = createRequire(import.meta.url)
 const promise: ESLint.Plugin = require('eslint-plugin-promise')
-const biomePath = require.resolve('@biomejs/biome/bin/biome')
-const runtimePath = fileURLToPath(new URL('./runtime.ts', import.meta.url))
 
 let directory: string
 
-const writeFiles = async (files: Record<string, string>) => {
-  for (const [path, contents] of Object.entries(files)) {
-    await mkdir(dirname(join(directory, path)), { recursive: true })
-    await writeFile(join(directory, path), contents)
-  }
-}
-
-const createProject = async (name: string, entry: string, files: Record<string, string>) => {
+const createProject = async (name: string, contents: string, files: Record<string, string>) => {
   const root = join(directory, name)
-  await writeFiles({
-    [`${name}/biome.json`]: JSON.stringify({ root: true, plugins: ['./plugin.js'] }),
-    [`${name}/entry.js`]: `import { createEslintRule } from ${JSON.stringify(runtimePath)}\n${entry}`,
-    [`${name}/package.json`]: JSON.stringify({ type: 'module' }),
+  await writeFiles(root, {
+    'biome.json': JSON.stringify({ root: true, plugins: ['./plugin.js'] }),
+    'package.json': JSON.stringify({ type: 'module' }),
     ...Object.fromEntries(
-      Object.entries(files).map(([path, contents]) => [`${name}/src/${path}`, contents]),
+      Object.entries(files).map(([path, contents]) => [`src/${path}`, contents]),
     ),
   })
-  await bundlePlugin({ entry: join(root, 'entry.js'), outfile: join(root, 'plugin.js') })
-  return root
-}
-
-const lint = async (root: string) => {
-  const output = await new Promise<string>((resolve, reject) => {
-    execFile(
-      process.execPath,
-      [biomePath, 'lint', '--only=plugin', '--reporter=json', '--max-diagnostics=none', 'src'],
-      { cwd: root, maxBuffer: 1024 ** 3 },
-      (error, stdout, stderr) => (stdout ? resolve(stdout) : reject(error ?? new Error(stderr))),
-    )
+  await bundlePlugin({
+    contents: `import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}\n${contents}`,
+    coreRules: ['no-var'],
+    outfile: join(root, 'plugin.js'),
+    resolveDir: root,
   })
-  const { diagnostics }: { diagnostics: BiomeDiagnostic[] } = JSON.parse(output)
-  return diagnostics
-    .map(({ severity, message, location: { path, start, end } }) => ({
-      path: path.replaceAll('\\', '/').replace(/^src\//, ''),
-      severity,
-      message,
-      start: `${start.line}:${start.column}`,
-      end: `${end.line}:${end.column}`,
-    }))
-    .sort((a, b) => `${a.path} ${a.start}`.localeCompare(`${b.path} ${b.start}`))
+  return root
 }
 
 beforeAll(async () => {
@@ -108,7 +71,7 @@ describe.concurrent('source text', () => {
     )
 
     const texts = Object.fromEntries(
-      (await lint(root)).map(({ path, message }) => [
+      (await lintWithBiome(root)).map(({ path, message }) => [
         path,
         decodeURIComponent(message.replace(' (test/report)', '')),
       ]),
@@ -144,7 +107,7 @@ describe.concurrent('diagnostics', () => {
     )
 
     expect(
-      (await lint(root)).map(({ severity, message, start, end }) => [
+      (await lintWithBiome(root)).map(({ severity, message, start, end }) => [
         message,
         severity,
         start,
@@ -174,7 +137,7 @@ describe.concurrent('diagnostics', () => {
       },
     )
 
-    expect(await lint(root)).toEqual([
+    expect(await lintWithBiome(root)).toEqual([
       {
         path: 'strict/a.js',
         severity: 'error',
@@ -229,7 +192,7 @@ async function run() { await load().then((value) => value) }
         ),
     )
 
-    const actual = (await lint(root)).map(
+    const actual = (await lintWithBiome(root)).map(
       ({ path, start, message }) => `${path}:${start} ${message}`,
     )
 

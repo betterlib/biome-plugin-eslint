@@ -4,40 +4,42 @@ import { resolveFromPlugin } from './plugin-directory'
 import { toBiomeSeverity } from './severity'
 import { restoreSource } from './source'
 
-export type EslintRuleOptions = {
+type EslintRuleOptions = {
   /**
    * Directory that `files` and `ignores` patterns are relative to, given relative to the bundled
-   * plugin file. Defaults to the directory of that file.
+   * plugin file.
    */
   root?: string
+  /** Rules to turn off, whatever the config says. */
+  disabledRules?: string[]
 }
 
 // ESLint reports a file that no config object matches as a warning on line 0 without a rule.
 const isUnmatchedFile = ({ ruleId, fatal, line }: Linter.LintMessage) =>
   ruleId === null && !fatal && line === 0
 
-/**
- * Creates a Biome lint rule that runs ESLint with a flat config.
- *
- * Call it in a file bundled with `bundlePlugin()` and export the result, because Biome only
- * registers exported rules.
- *
- * @example
- * import promise from 'eslint-plugin-promise'
- * import { createEslintRule } from 'biome-plugin-eslint/runtime'
- *
- * export const eslint = createEslintRule([promise.configs['flat/recommended']])
- */
+const disableRules = (config: Linter.Config[], rules: string[]): Linter.Config[] => [
+  ...config,
+  {
+    // Directives for the disabled rules would otherwise be reported as unused.
+    linterOptions: { reportUnusedDisableDirectives: 'off', reportUnusedInlineConfigs: 'off' },
+    rules: Object.fromEntries(rules.map((id) => [id, 'off'])),
+  },
+]
+
+/** Creates a Biome lint rule that runs ESLint with a flat config. */
 export const createEslintRule = (
   config: Linter.Config | Linter.Config[],
-  { root = '.' }: EslintRuleOptions = {},
+  { root = '.', disabledRules = [] }: EslintRuleOptions = {},
 ) => {
   const linter = new Linter({ cwd: resolveFromPlugin(root) })
+  const configs = [config].flat()
+  const activeConfigs = disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs
   return defineRule({
     query: ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE'),
     run: (rootNode, { filePath }) => {
       const source = restoreSource(rootNode)
-      const messages = linter.verify(source.text, config, { filename: filePath })
+      const messages = linter.verify(source.text, activeConfigs, { filename: filePath })
       for (const message of messages) {
         if (isUnmatchedFile(message)) continue
         const text = message.ruleId ? `${message.message} (${message.ruleId})` : message.message
