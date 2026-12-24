@@ -149,6 +149,34 @@ describe.concurrent('diagnostics', () => {
   })
 })
 
+describe.concurrent('speed', () => {
+  it('prepares the config once for all files that a thread checks', async () => {
+    const root = await createProject(
+      'reuse',
+      `
+      let reads = 0
+      const report = {
+        create: (context) => ({
+          Program: (node) => context.report({ node, message: 'config reads: ' + reads }),
+        }),
+      }
+      export const eslint = createEslintRule({
+        plugins: { test: { rules: { report } } },
+        get rules() {
+          reads++
+          return { 'test/report': 'error' }
+        },
+      })`,
+      Object.fromEntries(Array.from({ length: 100 }, (_, index) => [`${index}.js`, 'a\n'])),
+    )
+
+    const messages = (await lintWithBiome(root)).map(({ message }) => message)
+
+    expect(messages).toHaveLength(100)
+    expect(new Set(messages).size).toBe(1)
+  })
+})
+
 describe.concurrent('eslint-plugin-promise', () => {
   const rules = Object.fromEntries(
     Object.keys(promise.rules ?? {}).map((name) => [`promise/${name}`, 'error' as const]),
