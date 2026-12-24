@@ -1,11 +1,24 @@
 import { defineConfig } from 'tsdown'
 
-export default defineConfig({
-  entry: ['src/index.ts'],
-  format: ['esm', 'cjs'],
-  dts: true,
-  clean: true,
-  // Node >= 22 supports ES2024
-  target: 'node22',
-  platform: 'node',
-})
+const shared = { clean: true, dts: true, fixedExtension: true, format: 'esm' } as const
+
+export default defineConfig([
+  {
+    ...shared,
+    entry: ['src/index.ts'],
+    // Node >= 22 supports ES2024
+    target: 'node22',
+    platform: 'node',
+  },
+  {
+    ...shared,
+    entry: {
+      runtime: 'src/runtime.ts',
+      'shims/globals': 'src/shims/globals.ts',
+      'shims/path': 'src/shims/path.ts',
+    },
+    // Runs inside Biome after `bundlePlugin()` has bundled it
+    target: 'es2024',
+    platform: 'neutral',
+  },
+])

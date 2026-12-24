@@ -20,17 +20,14 @@
   "license": "MIT OR Apache-2.0",
   "author": "otoneko.",
   "type": "module",
-  "main": "dist/index.cjs",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.mts",
   "exports": {
     ".": {
-      "types": {
-        "import": "./dist/index.d.mts",
-        "require": "./dist/index.d.cts"
-      },
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs"
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.mts",
+      "default": "./dist/runtime.mjs"
     }
   },
   "files": [
@@ -57,11 +54,20 @@
     "test:scripts": "node --test scripts/release/next-version.test.js",
     "release:version": "node scripts/release/next-version.js"
   },
+  "dependencies": {
+    "@biomejs/runtime": "2.6.12",
+    "esbuild": "^0.28.2"
+  },
+  "peerDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "eslint": "^10.17.0"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@biomejs/runtime": "2.6.12",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-promise": "^7.3.0",
     "semver": "^7.8.6",
     "tsdown": "^0.23.12",
     "typescript": "^6.0.3",

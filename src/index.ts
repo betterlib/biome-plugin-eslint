@@ -1,1 +1,1 @@
-export { toBiomeSeverity } from './severity'
+export { type BundlePluginOptions, bundlePlugin } from './bundle'
