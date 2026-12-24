@@ -1,19 +1,24 @@
 {
-  "name": "npm-biome-ts",
+  "name": "biome-plugin-eslint",
   "version": "0.0.0",
-  "private": true,
-  "description": "<package-description>",
-  "keywords": [],
-  "homepage": "<package-git>#readme",
+  "description": "Run ESLint plugins inside Biome",
+  "keywords": [
+    "biome",
+    "biome-plugin",
+    "eslint",
+    "eslint-plugin",
+    "linter"
+  ],
+  "homepage": "https://github.com/betterlib/biome-plugin-eslint#readme",
   "bugs": {
-    "url": "<package-git>/issues"
+    "url": "https://github.com/betterlib/biome-plugin-eslint/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+<package-git>.git"
+    "url": "git+https://github.com/betterlib/biome-plugin-eslint.git"
   },
-  "license": "<package-license>",
-  "author": "<package-author>",
+  "license": "MIT OR Apache-2.0",
+  "author": "otoneko.",
   "type": "module",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
@@ -29,13 +34,14 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "setup": "node scripts/setup.js",
     "build": "tsdown",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -48,16 +54,17 @@
     "check": "biome check --write",
     "ci": "biome ci",
     "prepublishOnly": "npm run build",
-    "test:template": "node --test scripts/setup.test.js scripts/release/next-version.test.js",
+    "test:scripts": "node --test scripts/release/next-version.test.js",
     "release:version": "node scripts/release/next-version.js"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^22.20.5",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@biomejs/biome": "2.6.12",
+    "@biomejs/runtime": "2.6.12",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "semver": "^7.8.6",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.12",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
