@@ -34,7 +34,7 @@ const renderPlugin = ({
         ...Object.keys(HEADINGS).map((status) => count(rules, status)),
         Object.values(skipped).flat().length,
         plugin.threads,
-        `${(biomeMemory / 1024 ** 3).toFixed(1)} GB`,
+        biomeMemory === undefined ? '-' : `${(biomeMemory / 1024 ** 3).toFixed(1)} GB`,
         seconds(biomeTime),
       ]),
   nodeTime === undefined ? '-' : seconds(nodeTime),

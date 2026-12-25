@@ -10,7 +10,7 @@
 [![Node.js](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbetterlib%2Fbiome-plugin-eslint%2Fmain%2Fpackage.json&query=%24.engines.node&logo=nodedotjs&label=Node.js)](#requirements)
 
 > [!WARNING]
-> This project is experimental and not ready for use yet.
+> This project is experimental.
 
 ## Usage
 
@@ -49,7 +49,7 @@ Building takes about 1 second, or about 5 seconds with typescript-eslint. Pass `
 
 The command lists the rules it leaves out:
 
-- Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint.
+- Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint. Their ESLint options do not carry over, so set the options in your Biome config too. `biome migrate eslint` converts some of them.
 - Rules that need type information, which Biome does not provide to plugins.
 
 ## Compatibility
