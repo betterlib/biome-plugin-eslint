@@ -28,14 +28,16 @@ const findBiome = () => {
 
 const isRunning = ({ exitCode, signalCode }) => exitCode === null && signalCode === null
 
-const watchPeakMemory = async (biome) => {
-  let peak = 0
-  while (isRunning(biome)) {
+/** Returns the peak memory of a child process, or `undefined` if it exits before the first reading. */
+export const watchPeakMemory = async (child) => {
+  let peak
+  while (isRunning(child)) {
     try {
-      peak = Math.max(peak, (await pidusage(biome.pid)).memory)
+      const { memory } = await pidusage(child.pid)
+      peak = Math.max(peak ?? 0, memory)
     } catch (error) {
-      // Biome may exit while its memory is read.
-      if (isRunning(biome)) throw error
+      // The process may exit while its memory is read.
+      if (isRunning(child)) throw error
     }
     await sleep(250)
   }
