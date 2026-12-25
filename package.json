@@ -50,7 +50,7 @@
     "check": "biome check --write",
     "ci": "biome ci",
     "prepublishOnly": "npm run build",
-    "test:scripts": "node --test scripts/release/next-version.test.js scripts/compatibility/compare.test.js",
+    "test:scripts": "node --test scripts/release/next-version.test.js scripts/compatibility/compare.test.js scripts/compatibility/run-biome.test.js",
     "compatibility": "npm run build && node scripts/compatibility/run.js",
     "release:version": "node scripts/release/next-version.js"
   },
@@ -73,6 +73,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-promise": "^7.3.0",
+    "pidusage": "^4.1.1",
     "semver": "^7.8.6",
     "tsdown": "^0.23.12",
     "typescript": "^6.0.3",
