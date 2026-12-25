@@ -1,6 +1,6 @@
 {
   "name": "biome-plugin-eslint",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Run ESLint plugins inside Biome",
   "keywords": [
     "biome",
