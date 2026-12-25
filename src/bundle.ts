@@ -106,6 +106,7 @@ const universalEslint: Plugin = {
           ESLint: unavailableClass("ESLint"),
           Linter,
           RuleTester: unavailableClass("RuleTester"),
+          SourceCode: unavailableClass("SourceCode"),
         }`,
       resolveDir: dirname(path),
     }))

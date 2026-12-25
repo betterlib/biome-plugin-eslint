@@ -26,12 +26,13 @@ const fixture = {
     import process, { cwd } from 'node:process'
     import { isDeepStrictEqual } from 'node:util'
     import { isRegExp } from 'node:util/types'
-    import { ESLint, Linter } from 'eslint'
+    import { ESLint, Linter, SourceCode } from 'eslint'
     import { builtinRules } from 'eslint/use-at-your-own-risk'
     import common from './common.cjs'
 
     const load = createRequire(import.meta.url)
     class CustomESLint extends ESLint {}
+    class CustomSourceCode extends SourceCode {}
 
     export default {
       ...common,
@@ -39,6 +40,9 @@ const fixture = {
       namedPath: () => join('a', '../b'),
       namespacePath: () => pathNamespace.join('a', '../b'),
       workingDirectories: () => [cwd(), process.cwd(), globalThis.process.cwd()],
+      resolvedDirectory: () => path.resolve(cwd()) === cwd(),
+      filename: ({ filename }) => path.relative(cwd(), filename).split(path.sep),
+      filenameInDirectory: ({ filename }) => filename.startsWith(cwd() + path.sep),
       looksLikeNode: () => [typeof process.nextTick, typeof process.versions.node],
       assertPasses: () => [assert(1), assert.equal(1, '1'), strictAssert.equal(1, 1)].length,
       assertFails: () => assert(false, 'custom message'),
@@ -55,6 +59,7 @@ const fixture = {
       setNotation: () => 'a, b; c'.split(/[,;]/v),
       graphemes: () => Array.from(new Intl.Segmenter().segment('\u{1F468}‍\u{1F469}‍\u{1F467}é'), ({ index }) => index),
       eslintClass: () => new CustomESLint(),
+      sourceCodeClass: () => new CustomSourceCode(),
       eslintVersion: () => ESLint.version === Linter.version,
       omittedCoreRule: () => builtinRules.get('eqeqeq').meta.type,
       coreRuleCount: () => builtinRules.size > 200 && [...builtinRules.keys()].includes('eqeqeq'),
@@ -83,9 +88,9 @@ beforeAll(async () => {
     directory,
     `
     import features from 'fixture'
-    const run = (feature) => {
+    const run = (feature, context) => {
       try {
-        return feature()
+        return feature(context)
       } catch ({ code, message }) {
         return { code, message }
       }
@@ -94,7 +99,7 @@ beforeAll(async () => {
       create: (context) => ({
         Program: (node) => {
           for (const [name, feature] of Object.entries(features)) {
-            const data = { text: encodeURIComponent(JSON.stringify([name, run(feature)])) }
+            const data = { text: encodeURIComponent(JSON.stringify([name, run(feature, context)])) }
             context.report({ node, message: '{{text}}', data })
           }
         },
@@ -131,6 +136,14 @@ it('provides the working directory without looking like Node.js', async () => {
     Array(3).fill(await realpath(directory)),
   )
   expect(results.looksLikeNode).toEqual(['undefined', 'undefined'])
+})
+
+it('uses the same path format for the working directory, the file and node:path', () => {
+  expect(results).toMatchObject({
+    filename: ['src', 'a.js'],
+    filenameInDirectory: true,
+    resolvedDirectory: true,
+  })
 })
 
 it('provides node:assert, node:os and node:util functions', () => {
@@ -171,5 +184,6 @@ it('provides ESLint classes to extend and core rules that the config does not us
     eslintClass: { message: 'ESLint is not available in Biome plugins.' },
     eslintVersion: true,
     omittedCoreRule: 'suggestion',
+    sourceCodeClass: { message: 'SourceCode is not available in Biome plugins.' },
   })
 })
