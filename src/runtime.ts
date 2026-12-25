@@ -5,6 +5,7 @@ import { toBiomeSeverity } from './severity'
 import { cwd } from './shims/process'
 import { skipFailingRules } from './skip-failing-rules'
 import { restoreSource } from './source'
+import { trackRules } from './track-rules'
 
 type EslintRuleOptions = {
   /** Rules to turn off, whatever the config says. */
@@ -86,7 +87,7 @@ export const createEslintRule = (
   { disabledRules = [] }: EslintRuleOptions = {},
 ) => {
   const linter = new Linter({ cwd: cwd() })
-  const configs = disableTypeInformation([config].flat())
+  const configs = trackRules(disableTypeInformation([config].flat()))
   const verify = createVerify(
     linter,
     disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs,
@@ -96,11 +97,15 @@ export const createEslintRule = (
     run: (rootNode, { filePath }) => {
       const source = restoreSource(rootNode)
       // `node:path` and `process.cwd()` use slashes here, so rules expect them in the file name too.
-      const { failures, messages } = verify(source.text, normalize(filePath))
+      const { failures, limitations, messages } = verify(source.text, normalize(filePath))
       for (const [ruleId, error] of failures) {
         const reason = error instanceof Error ? error.message : error
         const text = `Rule "${ruleId}" failed: ${reason}`
         registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'error', text)
+      }
+      for (const [ruleId, { message }] of limitations) {
+        const text = `Rule "${ruleId}" may miss problems or report wrong ones: ${message}`
+        registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'warning', text)
       }
       for (const message of messages) {
         if (isUnmatchedFile(message)) continue

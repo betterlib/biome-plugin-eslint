@@ -189,6 +189,45 @@ describe.concurrent('failing rules', () => {
 })
 
 describe.concurrent('speed', () => {
+  it('warns about a rule that catches the error of an unavailable feature', async () => {
+    const root = await createProject(
+      'caught',
+      `
+      import { existsSync } from 'node:fs'
+      const exists = () => { try { return existsSync('a.js') } catch { return false } }
+      exists()
+      const reportMissing = { create: (context) => ({
+        Identifier: (node) => { if (!exists()) context.report({ node, message: 'missing' }) },
+      }) }
+      const reportName = { create: (context) => ({
+        Identifier: (node) => context.report({ node, message: node.name }),
+      }) }
+      const rules = {
+        'reads-files': reportMissing,
+        works: reportName,
+        get lazy() { throw new Error('loaded') },
+      }
+      const plugins = { test: { rules } }
+      export const eslint = createEslintRule([
+        { plugins, rules: { 'test/reads-files': 'error' } },
+        { plugins, rules: { 'test/works': 'error' } },
+      ])`,
+      { 'a.js': 'a\n', 'empty.js': '' },
+    )
+
+    const diagnostics = await lintWithBiome(root)
+
+    expect(diagnostics.map(({ path, severity, message }) => [path, severity, message])).toEqual([
+      [
+        'a.js',
+        'warning',
+        'Rule "test/reads-files" may miss problems or report wrong ones: node:fs.existsSync is not available in Biome plugins.',
+      ],
+      ['a.js', 'error', 'missing (test/reads-files)'],
+      ['a.js', 'error', 'a (test/works)'],
+    ])
+  }, 30_000)
+
   it('prepares the config once for all files that a thread checks', async () => {
     const root = await createProject(
       'reuse',

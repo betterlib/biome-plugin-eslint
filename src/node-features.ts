@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { builtinModules, createRequire, isBuiltin } from 'node:module'
-import { dirname, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'esbuild'
 import { getRuntimePath } from './runtime-path'
 
@@ -84,14 +85,27 @@ export const nodeModules = (onUnavailable: (importer: string, id: string) => voi
 
 const UNAVAILABLE_TYPESCRIPT = 'typescript (not available in Biome plugins)'
 
-/** Makes `require()` of a package that is not installed throw when it is called, as in Node.js. */
+// The names that a package exports in Node.js. The config has already loaded it there.
+const getExportNames = async (importer: string, name: string) => {
+  const path = createRequire(importer).resolve(name)
+  return Object.keys(await import(pathToFileURL(path).href)).filter((key) => key !== 'default')
+}
+
+/**
+ * Lets the bundle contain packages that need a package or native addon that it cannot contain.
+ *
+ * `require()` of a package that is not installed throws when it is called, as in Node.js. If the
+ * browser version of a package imports one, everything that the package exports throws when used.
+ */
 export const missingPackages: Plugin = {
   name: 'missing-packages',
   setup: ({ onLoad, onResolve, resolve }) => {
     onResolve({ filter: /^[^./]/ }, async ({ path, ...options }) => {
-      const isStatic = options.kind !== 'require-call' && options.kind !== 'dynamic-import'
-      if (isStatic || isAbsolute(path) || options.pluginData === missingPackages) return undefined
+      if (isAbsolute(path) || options.pluginData === missingPackages) return undefined
       const { importer, kind, namespace, resolveDir } = options
+      const isStatic = kind !== 'require-call' && kind !== 'dynamic-import'
+      const importingPackage = parsePackagePath(importer)
+      if (isStatic && !importingPackage) return undefined
       const result = await resolve(path, {
         importer,
         kind,
@@ -99,12 +113,32 @@ export const missingPackages: Plugin = {
         pluginData: missingPackages,
         resolveDir,
       })
-      return result.errors.length > 0 ? { namespace: 'missing-package', path } : undefined
+      if (result.errors.length === 0) return undefined
+      if (!isStatic) return { namespace: 'missing-package', path }
+      const pluginData = { importer, name: importingPackage?.name }
+      return { namespace: 'unavailable-package', path, pluginData }
     })
     onLoad({ filter: /.*/, namespace: 'missing-package' }, ({ path }) => ({
       contents: `
         const error = new Error(${JSON.stringify(`Cannot find module '${path}'`)})
         throw Object.assign(error, { code: "MODULE_NOT_FOUND" })`,
+    }))
+    onLoad({ filter: /.*/, namespace: 'unavailable-package' }, async ({ pluginData }) => {
+      const { importer, name } = pluginData as { importer: string; name: string }
+      return {
+        contents: `
+          const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
+          for (const name of ${JSON.stringify(await getExportNames(importer, name))}) {
+            exports[name] = function () { throw createUnavailableError(${JSON.stringify(name)}) }
+          }`,
+        resolveDir: dirname(getRuntimePath('runtime')),
+      }
+    })
+    onLoad({ filter: /\.node$/ }, ({ path }) => ({
+      contents: `
+        const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
+        throw createUnavailableError(${JSON.stringify(basename(path))})`,
+      resolveDir: dirname(getRuntimePath('runtime')),
     }))
   },
 }
@@ -161,7 +195,8 @@ export const defineRequireResolve = (path: string, source: string) => {
       const path = new Map(${JSON.stringify(paths)}).get(name)
       if (path) return path
       if (path === undefined) {
-        throw new Error("require.resolve(" + JSON.stringify(name) + ") is not available in Biome plugins.")
+        const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
+        throw createUnavailableError("require.resolve(" + JSON.stringify(name) + ")")
       }
       throw Object.assign(new Error("Cannot find module '" + name + "'"), { code: "MODULE_NOT_FOUND" })
     }`
@@ -178,8 +213,9 @@ export const babelInsteadOfHermes: Plugin = {
     onLoad({ filter: /.*/, namespace: 'hermes-parser' }, ({ path }) => ({
       contents: `
         const { parse } = require(${JSON.stringify(path)})
+        const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
         exports.parse = (code, { babel, sourceType }) => {
-          if (!babel) throw new Error("hermes-parser is not available in Biome plugins.")
+          if (!babel) throw createUnavailableError("hermes-parser")
           // hermes-parser does not put the file name into the nodes, where messages would show it.
           return parse(code, { plugins: ["flow", "jsx"], sourceType })
         }`,
@@ -220,24 +256,6 @@ const embedPackageFiles = async (path: string, source: string) => {
     const ${IMPORT_META['import.meta.filename']} = ${JSON.stringify(filename)}
     const ${IMPORT_META['import.meta.url']} = ${JSON.stringify(`file://${encodeURI(filename)}`)}
     ${source}`
-}
-
-/** Replaces the resolver of import plugins, a native addon, with a class that throws when used. */
-export const unavailableResolver: Plugin = {
-  name: 'unavailable-resolver',
-  setup: ({ onLoad, onResolve }) => {
-    onResolve({ filter: /^unrs-resolver$/ }, ({ path }) => ({ namespace: 'native-resolver', path }))
-    onLoad({ filter: /.*/, namespace: 'native-resolver' }, () => ({
-      contents: `
-        import { createUnavailableError } from ${JSON.stringify(getRuntimePath('shims/unavailable'))}
-        export class ResolverFactory {
-          constructor() {
-            throw createUnavailableError("unrs-resolver")
-          }
-        }`,
-      resolveDir: dirname(getRuntimePath('runtime')),
-    }))
-  },
 }
 
 /** Replaces the uses of `import.meta` that need the installed files of a package. */

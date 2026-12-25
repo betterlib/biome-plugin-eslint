@@ -1,4 +1,6 @@
 const RULE_FAILURE = /^Rule "([^"]+)" failed: (?:Error while loading rule '[^']+': )?(.*)/
+const RULE_LIMITATION = /^Rule "([^"]+)" may miss problems or report wrong ones: (.*)/
+const UNAVAILABLE = / is not available in Biome plugins\.$/
 const RULE_ID = / \(((?:@?[\w-]+\/)+[\w-]+)\)$/
 
 /**
@@ -26,7 +28,8 @@ const groupBy = (items, getKey) => {
 }
 
 /**
- * Splits the diagnostics of Biome into those of rules, rules that failed and files that failed.
+ * Splits the diagnostics of Biome into those of rules, rules that failed or lacked a feature, and
+ * files that failed.
  *
  * A message without a rule means that the file failed, unless Node.js reported it too.
  */
@@ -34,16 +37,19 @@ export const parseBiomeDiagnostics = (diagnostics, expected = []) => {
   const general = new Set(expected.filter(({ ruleId }) => !ruleId).map(byFile))
   const messages = []
   const ruleErrors = new Map()
+  const ruleLimitations = new Map()
   const fileErrors = new Map()
   for (const { path, start, message } of diagnostics) {
     const [, failedRule, reason] = RULE_FAILURE.exec(message) ?? []
+    const [, limitedRule, limitation] = RULE_LIMITATION.exec(message) ?? []
     const [suffix, ruleId] = RULE_ID.exec(message) ?? []
     if (failedRule) ruleErrors.set(failedRule, reason)
+    else if (limitedRule) ruleLimitations.set(limitedRule, limitation)
     else if (ruleId)
       messages.push({ path, start, ruleId, message: message.slice(0, -suffix.length) })
     else if (!general.has(byFile({ path, message }))) fileErrors.set(path, message.split('\n')[0])
   }
-  return { messages, ruleErrors, fileErrors }
+  return { messages, ruleErrors, ruleLimitations, fileErrors }
 }
 
 const countMissing = (messages, others, getKey) => {
@@ -54,12 +60,11 @@ const countMissing = (messages, others, getKey) => {
 const byPosition = ({ path, start, message }) => `${path}:${start} ${message}`
 const byPlace = ({ path, start }) => `${path}:${start}`
 
+const hasSame = (getKey, expected, actual) =>
+  expected.length === actual.length && countMissing(expected, actual, getKey) === 0
+
 const describeDifference = (expected, actual) => {
-  const isSame = (getKey) =>
-    expected.length === actual.length && countMissing(expected, actual, getKey) === 0
-  if (isSame(byPosition)) return undefined
-  if (isSame(byFile)) return 'Other position'
-  if (isSame(byPlace)) return 'Other message'
+  if (hasSame(byPlace, expected, actual)) return 'Other message'
   const missing = countMissing(expected, actual, byFile)
   const extra = countMissing(actual, expected, byFile)
   if (missing && extra) return 'Missing and additional diagnostics'
@@ -79,13 +84,24 @@ export const compareRules = ({ rules, expected, biome }) => {
   const expectedByRule = groupBy(expected.filter(isComparable), ({ ruleId }) => ruleId)
   const actualByRule = groupBy(biome.messages.filter(isComparable), ({ ruleId }) => ruleId)
   return rules.map((ruleId) => {
-    if (biome.ruleErrors.has(ruleId)) {
-      return { ruleId, status: 'error', cause: biome.ruleErrors.get(ruleId) }
-    }
     const expectedMessages = expectedByRule.get(ruleId) ?? []
     const actualMessages = actualByRule.get(ruleId) ?? []
-    const cause = describeDifference(expectedMessages, actualMessages)
-    if (cause) return { ruleId, status: 'mismatch', cause }
-    return { ruleId, status: expectedMessages.length > 0 ? 'match' : 'unverified' }
+    const error = biome.ruleErrors.get(ruleId)
+    const limitation = biome.ruleLimitations.get(ruleId)
+    if (error !== undefined) {
+      return { ruleId, status: UNAVAILABLE.test(error) ? 'unavailable' : 'different', cause: error }
+    }
+    if (expectedMessages.length > 0) {
+      if (hasSame(byPosition, expectedMessages, actualMessages)) return { ruleId, status: 'same' }
+      if (hasSame(byFile, expectedMessages, actualMessages)) return { ruleId, status: 'moved' }
+    }
+    if (limitation) return { ruleId, status: 'unavailable', cause: limitation }
+    if (expectedMessages.length + actualMessages.length === 0)
+      return { ruleId, status: 'unverified' }
+    return {
+      ruleId,
+      status: 'different',
+      cause: describeDifference(expectedMessages, actualMessages),
+    }
   })
 }

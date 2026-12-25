@@ -4,6 +4,7 @@ import { formatList } from './list-format'
 import process from './process'
 import { PatchedRegExp } from './regexp'
 import { Utf8Decoder, Utf8Encoder } from './text-encoding'
+import { createUnavailableError } from './unavailable'
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value instanceof Object && Object.getPrototypeOf(value) === Object.prototype
@@ -24,7 +25,7 @@ const escapeCharacter = (character: string) => {
 const ignore = () => {}
 
 const unavailable = (name: string) => () => {
-  throw new Error(`${name} is not available in Biome plugins.`)
+  throw createUnavailableError(name)
 }
 
 const defineMissing = (target: object, shims: Record<string, unknown>) => {
