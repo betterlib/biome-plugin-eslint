@@ -6,19 +6,19 @@ This page compares ESLint plugins inside Biome with the same plugins in Node.js.
 
 | Plugin | ESLint | Match | Mismatch | Error | Not verified | Not run | Threads | Memory in Biome | Time in Biome | Time in Node.js |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `eslint-plugin-unicorn` 81.0.2 | 10.17.0 | 118 | 3 | 0 | 276 | 9 | 4 | 1.7 GB | 50.9 s | 5.2 s |
-| `eslint-plugin-sonarjs` 4.2.3 | 10.17.0 | 38 | 1 | 23 | 163 | 71 | 2 | 1.9 GB | 152.7 s | 2.8 s |
-| `eslint-plugin-regexp` 3.3.3 | 10.17.0 | 2 | 31 | 0 | 49 | 0 | 4 | 0.6 GB | 7.9 s | 1.0 s |
-| `eslint-plugin-promise` 7.3.0 | 10.17.0 | 11 | 0 | 0 | 6 | 0 | 4 | 0.3 GB | 5.0 s | 0.7 s |
-| `@stylistic/eslint-plugin` 6.1.1 | 10.17.0 | 38 | 4 | 0 | 54 | 0 | 4 | 0.7 GB | 12.1 s | 1.7 s |
-| `eslint-plugin-perfectionist` 5.14.0 | 10.17.0 | 12 | 0 | 0 | 10 | 2 | 4 | 0.5 GB | 11.4 s | 1.2 s |
-| `eslint-plugin-simple-import-sort` 14.0.0 | 10.17.0 | 2 | 0 | 0 | 0 | 0 | 4 | 0.3 GB | 5.7 s | 0.7 s |
-| `eslint-plugin-react` 7.37.5 | 9.39.5 | 53 | 1 | 0 | 49 | 0 | 4 | 0.6 GB | 45.5 s | 4.8 s |
-| `eslint-plugin-react-hooks` 7.1.1 | 10.17.0 | 4 | 0 | 0 | 25 | 0 | 4 | 1.5 GB | 9.6 s | 1.2 s |
-| `eslint-plugin-jsx-a11y` 6.10.2 | 9.39.5 | 25 | 0 | 0 | 14 | 0 | 4 | 1.0 GB | 8.8 s | 1.1 s |
-| `eslint-plugin-jsdoc` 65.10.0 | 10.17.0 | 14 | 27 | 0 | 37 | 0 | 4 | 0.5 GB | 25.4 s | 1.8 s |
-| `@typescript-eslint/eslint-plugin` 8.77.0 | 10.17.0 | 47 | 0 | 0 | 25 | 67 | 4 | 2.9 GB | 25.4 s | 1.4 s |
-| `eslint-plugin-import-x` 4.20.4 | 10.17.0 | - | - | - | - | - | - | - | - | 1.5 s |
+| `eslint-plugin-unicorn` 81.0.2 | 10.17.0 | 118 | 3 | 0 | 276 | 9 | 4 | 1.5 GB | 44.4 s | 4.0 s |
+| `eslint-plugin-sonarjs` 4.2.3 | 10.17.0 | 38 | 1 | 23 | 163 | 71 | 2 | 2.0 GB | 158.9 s | 2.8 s |
+| `eslint-plugin-regexp` 3.3.3 | 10.17.0 | 2 | 31 | 0 | 49 | 0 | 4 | 0.8 GB | 8.0 s | 1.0 s |
+| `eslint-plugin-promise` 7.3.0 | 10.17.0 | 11 | 0 | 0 | 6 | 0 | 4 | 0.4 GB | 5.5 s | 0.7 s |
+| `@stylistic/eslint-plugin` 6.1.1 | 10.17.0 | 38 | 4 | 0 | 54 | 0 | 4 | 0.7 GB | 12.4 s | 1.8 s |
+| `eslint-plugin-perfectionist` 5.14.0 | 10.17.0 | 12 | 0 | 0 | 10 | 2 | 4 | 0.5 GB | 11.0 s | 1.2 s |
+| `eslint-plugin-simple-import-sort` 14.0.0 | 10.17.0 | 2 | 0 | 0 | 0 | 0 | 4 | 0.3 GB | 5.4 s | 0.7 s |
+| `eslint-plugin-react` 7.37.5 | 9.39.5 | 53 | 1 | 0 | 49 | 0 | 4 | 0.5 GB | 44.7 s | 2.4 s |
+| `eslint-plugin-react-hooks` 7.1.1 | 10.17.0 | 4 | 0 | 0 | 25 | 0 | 4 | 1.5 GB | 9.8 s | 1.2 s |
+| `eslint-plugin-jsx-a11y` 6.10.2 | 9.39.5 | 25 | 0 | 0 | 14 | 0 | 4 | 1.0 GB | 9.5 s | 1.2 s |
+| `eslint-plugin-jsdoc` 65.10.0 | 10.17.0 | 14 | 27 | 0 | 37 | 0 | 4 | 0.5 GB | 25.5 s | 1.9 s |
+| `@typescript-eslint/eslint-plugin` 8.77.0 | 10.17.0 | 47 | 0 | 0 | 25 | 67 | 4 | 2.9 GB | 25.3 s | 1.3 s |
+| `eslint-plugin-import-x` 4.20.4 | 10.17.0 | 14 | 20 | 3 | 15 | 0 | 4 | 1.0 GB | 20.5 s | 1.5 s |
 
 - **Match**: Node.js reported at least one diagnostic, and Biome reported exactly the same ones.
 - **Mismatch**: The diagnostics differ.
@@ -28,17 +28,14 @@ This page compares ESLint plugins inside Biome with the same plugins in Node.js.
 
 Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. The times include starting the program and vary between runs. The memory is the peak of the Biome process, which grows with the number of threads. By default, Biome uses one thread per CPU.
 
-## Plugins that did not run
-
-- `eslint-plugin-import-x`: Could not resolve "@unrs/resolver-binding-wasm32-wasi"
-
 ## Causes
 
 | Result | Cause | Rules | Plugins |
 | --- | --- | --- | --- |
 | Mismatch | Other position | 63 | `unicorn`, `sonarjs`, `regexp`, `@stylistic`, `react`, `jsdoc` |
-| Error | node:fs.existsSync is not available in Biome plugins. | 23 | `sonarjs` |
-| Mismatch | Missing and additional diagnostics | 3 | `regexp` |
+| Error | node:fs.existsSync is not available in Biome plugins. | 26 | `sonarjs`, `import-x` |
+| Mismatch | Additional diagnostics | 16 | `import-x` |
+| Mismatch | Missing and additional diagnostics | 7 | `regexp`, `import-x` |
 | Mismatch | Other message | 1 | `@stylistic` |
 
 **Other position** has one known reason: Biome can only place a diagnostic on a token or a comment. ESLint can point inside one, for example at a character of a regular expression, and Biome then shows the start of the token or comment.
@@ -113,7 +110,7 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 </details>
 
 <details>
-<summary>Error: node:fs.existsSync is not available in Biome plugins. (23)</summary>
+<summary>Error: node:fs.existsSync is not available in Biome plugins. (26)</summary>
 
 - `sonarjs/no-floating-point-equality`
 - `sonarjs/no-skipped-tests`
@@ -138,15 +135,44 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 - `sonarjs/no-vue-class-component`
 - `sonarjs/no-vue-mixins`
 - `sonarjs/no-networkidle-wait`
+- `import-x/no-self-package-import`
+- `import-x/no-extraneous-dependencies`
+- `import-x/no-import-module-exports`
 
 </details>
 
 <details>
-<summary>Mismatch: Missing and additional diagnostics (3)</summary>
+<summary>Mismatch: Additional diagnostics (16)</summary>
+
+- `import-x/no-unresolved`
+- `import-x/named`
+- `import-x/default`
+- `import-x/namespace`
+- `import-x/extensions`
+- `import-x/no-restricted-paths`
+- `import-x/no-relative-packages`
+- `import-x/no-self-import`
+- `import-x/no-cycle`
+- `import-x/no-named-as-default`
+- `import-x/no-named-as-default-member`
+- `import-x/no-duplicates`
+- `import-x/no-nodejs-modules`
+- `import-x/order`
+- `import-x/no-deprecated`
+- `import-x/avoid-importing-barrel-files`
+
+</details>
+
+<details>
+<summary>Mismatch: Missing and additional diagnostics (7)</summary>
 
 - `regexp/no-dupe-characters-character-class`
 - `regexp/no-misleading-unicode-character`
 - `regexp/sort-character-class-elements`
+- `import-x/no-internal-modules`
+- `import-x/no-relative-parent-imports`
+- `import-x/no-rename-default`
+- `import-x/no-useless-path-segments`
 
 </details>
 
