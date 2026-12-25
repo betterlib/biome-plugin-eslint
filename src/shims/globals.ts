@@ -1,4 +1,5 @@
 import { Segmenter } from 'unicode-segmenter/intl-adapter'
+import { formatList } from './list-format'
 import process from './process'
 import { PatchedRegExp } from './regexp'
 
@@ -43,7 +44,12 @@ const defineMissing = (target: object, shims: Record<string, unknown>) => {
 // Biome's JavaScript engine lacks these features, which ESLint and its dependencies expect.
 defineMissing(globalThis, {
   Intl: {
-    ListFormat: unavailableClass('Intl.ListFormat', 'format'),
+    ListFormat: class {
+      format: (items: Iterable<string>) => string
+      constructor(locales?: string | string[], options?: Intl.ListFormatOptions) {
+        this.format = (items) => formatList(items, locales, options)
+      }
+    },
     Segmenter,
   },
   TextDecoder: unavailableClass('TextDecoder', 'decode'),

@@ -33,6 +33,7 @@ const fixture = {
     import strictAssert from 'node:assert/strict'
     import { existsSync, readFileSync } from 'node:fs'
     import { createRequire } from 'node:module'
+    import { isIP } from 'node:net'
     import { homedir } from 'node:os'
     import path, { join } from 'node:path'
     import * as pathNamespace from 'path'
@@ -72,6 +73,8 @@ const fixture = {
       regexpCheck: () => [isRegExp(/a/), isRegExp('a')],
       setNotation: () => 'a, b; c'.split(/[,;]/v),
       graphemes: () => Array.from(new Intl.Segmenter().segment('\u{1F468}‍\u{1F469}‍\u{1F467}é'), ({ index }) => index),
+      addressVersions: () => [isIP('127.0.0.1'), isIP('::1'), isIP('text')],
+      listFormat: () => new Intl.ListFormat('en-US', { type: 'disjunction' }).format(['a', 'b', 'c']),
       localeCompare: () => ['b', 'A', 'a', 'B', 'é', 'f', '_', '1', 'あ'].sort((a, b) => a.localeCompare(b)),
       collator: () => ['a10', 'B', 'a2'].sort(new Intl.Collator('en', { numeric: true }).compare),
       collatorWithoutNew: () => Intl.Collator('en', { sensitivity: 'base' }).compare('a', 'Á'),
@@ -208,6 +211,10 @@ it('provides JavaScript features that the engine lacks', () => {
 
 it('leaves the globals package unchanged', () => {
   expect(results).toMatchObject({ globalsPackage: false })
+})
+
+it('joins lists and classifies IP addresses like Node.js', () => {
+  expect(results).toMatchObject({ addressVersions: [4, 6, 0], listFormat: 'a, b, or c' })
 })
 
 it('compares strings like Node.js', () => {
