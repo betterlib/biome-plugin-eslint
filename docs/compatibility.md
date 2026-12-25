@@ -14,7 +14,7 @@ This page compares ESLint plugins inside Biome with the same plugins in Node.js.
 | `eslint-plugin-perfectionist` 5.14.0 | 10.17.0 | 12 | 0 | 0 | 10 | 2 | 4 | 0.5 GB | 12.3 s | 7.3 s |
 | `eslint-plugin-simple-import-sort` 14.0.0 | 10.17.0 | 2 | 0 | 0 | 0 | 0 | 4 | 0.3 GB | 6.1 s | 0.9 s |
 | `eslint-plugin-react` 7.37.5 | 9.39.5 | 53 | 1 | 0 | 49 | 0 | 4 | 0.7 GB | 34.6 s | 1.9 s |
-| `eslint-plugin-react-hooks` 7.1.1 | 10.17.0 | 2 | 2 | 0 | 25 | 0 | 4 | 1.6 GB | 7.5 s | 1.0 s |
+| `eslint-plugin-react-hooks` 7.1.1 | 10.17.0 | 4 | 0 | 0 | 25 | 0 | 4 | 1.3 GB | 9.3 s | 1.0 s |
 | `eslint-plugin-jsx-a11y` 6.10.2 | 9.39.5 | 25 | 0 | 0 | 14 | 0 | 4 | 1.2 GB | 7.1 s | 0.9 s |
 | `eslint-plugin-jsdoc` 65.10.0 | 10.17.0 | 14 | 27 | 0 | 37 | 0 | 4 | 0.7 GB | 20.0 s | 1.7 s |
 | `@typescript-eslint/eslint-plugin` 8.77.0 | 10.17.0 | 47 | 0 | 0 | 25 | 67 | 4 | 2.9 GB | 28.2 s | 5.7 s |
@@ -38,10 +38,10 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 | --- | --- | --- | --- |
 | Mismatch | Other position | 61 | `unicorn`, `sonarjs`, `regexp`, `@stylistic`, `react`, `jsdoc` |
 | Error | node:fs.existsSync is not available in Biome plugins. | 23 | `sonarjs` |
-| Mismatch | Missing diagnostics | 3 | `unicorn`, `react-hooks` |
 | Mismatch | Missing and additional diagnostics | 3 | `regexp` |
 | Error | Intl.ListFormat.format is not available in Biome plugins. | 2 | `unicorn` |
 | Error | not a callable function | 1 | `unicorn` |
+| Mismatch | Missing diagnostics | 1 | `unicorn` |
 | Error | node:net.isIP is not available in Biome plugins. | 1 | `sonarjs` |
 | Mismatch | Other message | 1 | `@stylistic` |
 
@@ -144,15 +144,6 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 </details>
 
 <details>
-<summary>Mismatch: Missing diagnostics (3)</summary>
-
-- `unicorn/prefer-https`
-- `react-hooks/hooks`
-- `react-hooks/set-state-in-effect`
-
-</details>
-
-<details>
 <summary>Mismatch: Missing and additional diagnostics (3)</summary>
 
 - `regexp/no-dupe-characters-character-class`
@@ -173,6 +164,13 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 <summary>Error: not a callable function (1)</summary>
 
 - `unicorn/comment-content`
+
+</details>
+
+<details>
+<summary>Mismatch: Missing diagnostics (1)</summary>
+
+- `unicorn/prefer-https`
 
 </details>
 

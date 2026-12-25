@@ -126,6 +126,58 @@ export const inlineCreateRequire = (source: string) => {
   )
 }
 
+/** Name of the function that esbuild replaces `require.resolve` with. */
+export const RESOLVE_FUNCTION = '__resolvePackage'
+
+/**
+ * Defines the function that replaces `require.resolve` in a module. It knows the packages that the
+ * module passes to any function by name, because some modules wrap `require.resolve`.
+ */
+export const defineRequireResolve = (path: string, source: string) => {
+  if (!/\brequire\.resolve\b/.test(source)) return source
+  const { resolve } = createRequire(path)
+  const calls = source.matchAll(/[\w$]\(\s*(['"])((?:@[\w.-]+\/)?[a-z\d][\w.-]*)\1\s*[,)]/g)
+  const names = new Set(Array.from(calls, ([, , name]) => name))
+  const paths = Array.from(names, (name) => {
+    try {
+      return [name, resolve(name)]
+    } catch {
+      return [name, null]
+    }
+  })
+  // A function declaration works before the line it is on, so the positions in the module stay.
+  return `${source}
+    function ${RESOLVE_FUNCTION}(name) {
+      const path = new Map(${JSON.stringify(paths)}).get(name)
+      if (path) return path
+      if (path === undefined) {
+        throw new Error("require.resolve(" + JSON.stringify(name) + ") is not available in Biome plugins.")
+      }
+      throw Object.assign(new Error("Cannot find module '" + name + "'"), { code: "MODULE_NOT_FOUND" })
+    }`
+}
+
+/** Replaces hermes-parser, which needs WebAssembly, with the parser that Babel uses by default. */
+export const babelInsteadOfHermes: Plugin = {
+  name: 'babel-instead-of-hermes',
+  setup: ({ onLoad, onResolve, resolve }) => {
+    onResolve({ filter: /^hermes-parser$/ }, async ({ importer, kind, resolveDir }) => {
+      const { errors, path } = await resolve('@babel/parser', { importer, kind, resolveDir })
+      return errors.length > 0 ? undefined : { namespace: 'hermes-parser', path }
+    })
+    onLoad({ filter: /.*/, namespace: 'hermes-parser' }, ({ path }) => ({
+      contents: `
+        const { parse } = require(${JSON.stringify(path)})
+        exports.parse = (code, { babel, sourceType }) => {
+          if (!babel) throw new Error("hermes-parser is not available in Biome plugins.")
+          // hermes-parser does not put the file name into the nodes, where messages would show it.
+          return parse(code, { plugins: ["flow", "jsx"], sourceType })
+        }`,
+      resolveDir: dirname(path),
+    }))
+  },
+}
+
 // Lets a package read its own package.json, which is the only file that is known to be needed.
 const embedManifest = async (path: string, source: string) => {
   const location = parsePackagePath(path)
@@ -146,8 +198,11 @@ export const installedFiles: Plugin = {
   setup: ({ onLoad }) => {
     onLoad({ filter: /\.[cm]?[jt]s$/, namespace: 'file' }, async ({ path }) => {
       const source = await readFile(path, 'utf8')
-      if (!source.includes('import.meta.')) return undefined
-      return { contents: await embedManifest(path, inlineCreateRequire(source)), loader: 'default' }
+      const inlined = source.includes('import.meta.')
+        ? await embedManifest(path, inlineCreateRequire(source))
+        : source
+      const contents = defineRequireResolve(path, inlined)
+      return contents === source ? undefined : { contents, loader: 'default' }
     })
   },
 }
