@@ -28,6 +28,7 @@ const fixture = {
       unknownPackage: (context) => require.resolve(context.filename),
     }`,
   'data.json': JSON.stringify({ from: 'data.json' }),
+  'large.json': JSON.stringify({ 'a-b': 'x'.repeat(10_000) }),
   'index.js': `
     import assert from 'node:assert'
     import strictAssert from 'node:assert/strict'
@@ -38,12 +39,14 @@ const fixture = {
     import path, { join } from 'node:path'
     import * as pathNamespace from 'path'
     import process, { cwd } from 'node:process'
+    import { URL as ImportedURL } from 'node:url'
     import { isDeepStrictEqual } from 'node:util'
     import { isRegExp } from 'node:util/types'
     import { ESLint, Linter, SourceCode } from 'eslint'
     import { builtinRules } from 'eslint/use-at-your-own-risk'
     import globals from 'globals'
     import common from './common.cjs'
+    import large from './large.json' with { type: 'json' }
 
     const load = createRequire(import.meta.url)
     class CustomESLint extends ESLint {}
@@ -73,6 +76,7 @@ const fixture = {
       looseAssertFails: () => assert.equal(1, 2),
       strictAssertFails: () => strictAssert.equal(1, '1'),
       createdRequire: () => load('./data.json'),
+      largeJson: () => [large['a-b'].length, load('./large.json')['a-b'].length],
       typescript: () => load('typescript'),
       ownManifest: () => JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')).name,
       otherFile: () => readFileSync('biome.json', 'utf8'),
@@ -84,6 +88,25 @@ const fixture = {
       graphemes: () => Array.from(new Intl.Segmenter().segment('\u{1F468}‍\u{1F469}‍\u{1F467}é'), ({ index }) => index),
       addressVersions: () => [isIP('127.0.0.1'), isIP('::1'), isIP('text')],
       listFormat: () => new Intl.ListFormat('en-US', { type: 'disjunction' }).format(['a', 'b', 'c']),
+      urls: () => {
+        const isUrlBeforeUse = {} instanceof URL
+        const url = new URL('../b?q=あ#c', 'HTTP://ユーザー.example:80/a/')
+        return [
+          url.href,
+          url.searchParams.get('q'),
+          url instanceof URL && url instanceof ImportedURL,
+          isUrlBeforeUse || {} instanceof URL,
+          URL.canParse('http://a b/'),
+          new URLSearchParams({ a: '1 2' }).toString(),
+        ]
+      },
+      invalidUrl: () => {
+        try {
+          return new URL('text')
+        } catch (error) {
+          return error instanceof TypeError
+        }
+      },
       localeCompare: () => ['b', 'A', 'a', 'B', 'é', 'f', '_', '1', 'あ'].sort((a, b) => a.localeCompare(b)),
       collator: () => ['a10', 'B', 'a2'].sort(new Intl.Collator('en', { numeric: true }).compare),
       collatorWithoutNew: () => Intl.Collator('en', { sensitivity: 'base' }).compare('a', 'Á'),
@@ -194,6 +217,7 @@ it('provides node:assert, node:os and node:util functions', () => {
 it('loads the files of a package, and fails for other files', () => {
   expect(results).toMatchObject({
     createdRequire: { from: 'data.json' },
+    largeJson: [10_000, 10_000],
     otherFile: { message: 'node:fs.readFileSync is not available in Biome plugins.' },
     ownManifest: 'fixture',
     unavailableFunction: { message: 'node:fs.existsSync is not available in Biome plugins.' },
@@ -228,6 +252,15 @@ it('reads a getter that replaces itself with its value', () => {
 
 it('joins lists and classifies IP addresses like Node.js', () => {
   expect(results).toMatchObject({ addressVersions: [4, 6, 0], listFormat: 'a, b, or c' })
+})
+
+it('parses URLs like Node.js', () => {
+  const { href } = new URL('../b?q=あ#c', 'HTTP://ユーザー.example:80/a/')
+
+  expect(results).toMatchObject({
+    invalidUrl: true,
+    urls: [href, 'あ', true, false, false, 'a=1+2'],
+  })
 })
 
 it('compares strings like Node.js', () => {

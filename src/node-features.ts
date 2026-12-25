@@ -21,6 +21,7 @@ const partialShims = new Map([
   ['node:fs', 'shims/fs'],
   ['node:net', 'shims/net'],
   ['node:os', 'shims/os'],
+  ['node:url', 'shims/url'],
   ['node:util', 'shims/util'],
   ['node:util/types', 'shims/util-types'],
 ])
