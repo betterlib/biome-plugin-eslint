@@ -46,9 +46,8 @@ npm run ci && npm run typecheck && npm run test && npm run build
 
 ## Supporting a new Biome version
 
-1. Update `@biomejs/biome` and `@biomejs/runtime` to the same version and run the tests.
-2. Update the tested versions in the README. `peerDependencies` already allows every later 2.x release.
-3. If the new version needs a change that older versions cannot run, open an issue before raising the minimum version.
+1. Update `@biomejs/biome` and `@biomejs/runtime` to the same version and run the tests. `peerDependencies` already allows every later 2.x release.
+2. If the new version needs a change that older versions cannot run, open an issue before raising the minimum version.
 
 ## Pull requests
 
