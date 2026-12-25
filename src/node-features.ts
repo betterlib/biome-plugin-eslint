@@ -225,22 +225,27 @@ export const babelInsteadOfHermes: Plugin = {
 }
 
 /** Names of the variables that esbuild replaces these expressions with. */
-export const IMPORT_META = {
+export const MODULE_LOCATION = {
+  __dirname: '__moduleDirname',
+  __filename: '__moduleFilename',
   'import.meta.dirname': '__moduleDirname',
   'import.meta.filename': '__moduleFilename',
   'import.meta.url': '__moduleUrl',
 }
+
+const usesImportMeta = (source: string) => /\bimport\.meta\.(dirname|filename|url)\b/.test(source)
+
+// Rules also mention these names in quotes.
+const usesCommonJsLocation = (source: string) =>
+  /(?<![\w$.'"`])__(dirname|filename)\b(?!['"`])/.test(source)
 
 // A package can read its package.json, and check which files are next to a module. No other files are
 // known to be needed.
 const embedPackageFiles = async (path: string, source: string) => {
   const location = parsePackagePath(path)
   const manifest = location && join(location.root, 'package.json')
-  if (
-    !manifest ||
-    !/\bimport\.meta\.(dirname|filename|url)\b/.test(source) ||
-    !existsSync(manifest)
-  ) {
+  const isEsModule = usesImportMeta(source)
+  if (!manifest || !(isEsModule || usesCommonJsLocation(source)) || !existsSync(manifest)) {
     return source
   }
   const root = `/node_modules/${location.name}`
@@ -248,25 +253,29 @@ const embedPackageFiles = async (path: string, source: string) => {
   const directory = filename.replace(/\/[^/]*$/, '')
   const file = [`${root}/package.json`, await readFile(manifest, 'utf8')]
   const names = await readdir(dirname(path))
+  const functions = '{ addPackagedDirectory, addPackagedFile }'
+  const shim = JSON.stringify(getRuntimePath('shims/fs'))
+  // An `import` would turn a CommonJS module into an ES module.
   return `
-    import { addPackagedDirectory, addPackagedFile } from ${JSON.stringify(getRuntimePath('shims/fs'))}
+    ${isEsModule ? `import ${functions} from ${shim}` : `const ${functions} = require(${shim})`}
     addPackagedFile(...${JSON.stringify(file)})
     addPackagedDirectory(${JSON.stringify(directory)}, ${JSON.stringify(names)})
-    const ${IMPORT_META['import.meta.dirname']} = ${JSON.stringify(directory)}
-    const ${IMPORT_META['import.meta.filename']} = ${JSON.stringify(filename)}
-    const ${IMPORT_META['import.meta.url']} = ${JSON.stringify(`file://${encodeURI(filename)}`)}
+    const ${MODULE_LOCATION['import.meta.dirname']} = ${JSON.stringify(directory)}
+    const ${MODULE_LOCATION['import.meta.filename']} = ${JSON.stringify(filename)}
+    const ${MODULE_LOCATION['import.meta.url']} = ${JSON.stringify(`file://${encodeURI(filename)}`)}
     ${source}`
 }
 
-/** Replaces the uses of `import.meta` that need the installed files of a package. */
+/** Lets the modules of a package find the installed files of the package. */
 export const installedFiles: Plugin = {
   name: 'installed-files',
   setup: ({ onLoad }) => {
     onLoad({ filter: /\.[cm]?[jt]s$/, namespace: 'file' }, async ({ path }) => {
       const source = await readFile(path, 'utf8')
-      const inlined = source.includes('import.meta.')
-        ? await embedPackageFiles(path, inlineCreateRequire(source))
-        : source
+      const inlined = await embedPackageFiles(
+        path,
+        usesImportMeta(source) ? inlineCreateRequire(source) : source,
+      )
       const contents = defineRequireResolve(path, inlined)
       return contents === source ? undefined : { contents, loader: 'default' }
     })
