@@ -30,6 +30,23 @@ const disableRules = (config: Linter.Config[], rules: string[]): Linter.Config[]
   },
 ]
 
+// Parsers read the whole project to provide type information, which cannot work inside Biome. The
+// options are those that typescript-eslint sets in its `disableTypeChecked` config.
+const disableTypeInformation = (config: Linter.Config[]): Linter.Config[] =>
+  config.some(({ languageOptions }) => {
+    const options: Linter.ParserOptions = languageOptions?.parserOptions ?? {}
+    return options.program || options.project || options.projectService
+  })
+    ? [
+        ...config,
+        {
+          languageOptions: {
+            parserOptions: { program: null, project: false, projectService: false },
+          },
+        },
+      ]
+    : config
+
 type ConfigArrayLinter = {
   _verifyWithFlatConfigArray?: (
     text: string,
@@ -69,7 +86,7 @@ export const createEslintRule = (
   { disabledRules = [] }: EslintRuleOptions = {},
 ) => {
   const linter = new Linter({ cwd: cwd() })
-  const configs = [config].flat()
+  const configs = disableTypeInformation([config].flat())
   const verify = createVerify(
     linter,
     disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs,
