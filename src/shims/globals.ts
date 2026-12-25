@@ -1,4 +1,5 @@
 import { Segmenter } from 'unicode-segmenter/intl-adapter'
+import { breaksLazyGetters, definePropertyKeepingGetters } from './define-property'
 import { formatList } from './list-format'
 import process from './process'
 import { PatchedRegExp } from './regexp'
@@ -77,6 +78,8 @@ defineMissing(globalThis, {
 })
 
 globalThis.RegExp = PatchedRegExp
+
+if (breaksLazyGetters()) Object.defineProperty = definePropertyKeepingGetters
 
 defineMissing(Error, {
   // The engine has no call sites, but callers of `prepareStackTrace` expect an array of them.

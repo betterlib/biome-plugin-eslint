@@ -49,8 +49,17 @@ const fixture = {
     class CustomESLint extends ESLint {}
     class CustomSourceCode extends SourceCode {}
 
+    const lazy = {
+      get pattern() {
+        const pattern = /a/
+        Object.defineProperty(lazy, 'pattern', { value: pattern })
+        return pattern
+      },
+    }
+
     export default {
       ...common,
+      lazyGetter: () => ['a', 'b', 'a'].map((text) => lazy.pattern.test(text)),
       defaultPath: () => path.join('a', '../b'),
       namedPath: () => join('a', '../b'),
       namespacePath: () => pathNamespace.join('a', '../b'),
@@ -211,6 +220,10 @@ it('provides JavaScript features that the engine lacks', () => {
 
 it('leaves the globals package unchanged', () => {
   expect(results).toMatchObject({ globalsPackage: false })
+})
+
+it('reads a getter that replaces itself with its value', () => {
+  expect(results).toMatchObject({ lazyGetter: [true, false, true] })
 })
 
 it('joins lists and classifies IP addresses like Node.js', () => {

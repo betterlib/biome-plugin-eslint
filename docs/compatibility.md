@@ -6,7 +6,7 @@ This page compares ESLint plugins inside Biome with the same plugins in Node.js.
 
 | Plugin | ESLint | Match | Mismatch | Error | Not verified | Not run | Threads | Memory in Biome | Time in Biome | Time in Node.js |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `eslint-plugin-unicorn` 81.0.2 | 10.17.0 | 118 | 2 | 1 | 276 | 9 | 4 | 1.9 GB | 40.8 s | 2.9 s |
+| `eslint-plugin-unicorn` 81.0.2 | 10.17.0 | 118 | 3 | 0 | 276 | 9 | 4 | 1.7 GB | 43.7 s | 3.5 s |
 | `eslint-plugin-sonarjs` 4.2.3 | 10.17.0 | 38 | 1 | 23 | 163 | 71 | 2 | 2.0 GB | 139.4 s | 2.9 s |
 | `eslint-plugin-regexp` 3.3.3 | 10.17.0 | 2 | 31 | 0 | 49 | 0 | 4 | 0.7 GB | 7.5 s | 0.9 s |
 | `eslint-plugin-promise` 7.3.0 | 10.17.0 | 11 | 0 | 0 | 6 | 0 | 4 | 0.3 GB | 4.7 s | 0.6 s |
@@ -36,18 +36,18 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 
 | Result | Cause | Rules | Plugins |
 | --- | --- | --- | --- |
-| Mismatch | Other position | 61 | `unicorn`, `sonarjs`, `regexp`, `@stylistic`, `react`, `jsdoc` |
+| Mismatch | Other position | 62 | `unicorn`, `sonarjs`, `regexp`, `@stylistic`, `react`, `jsdoc` |
 | Error | node:fs.existsSync is not available in Biome plugins. | 23 | `sonarjs` |
 | Mismatch | Missing and additional diagnostics | 3 | `regexp` |
-| Error | not a callable function | 1 | `unicorn` |
 | Mismatch | Missing diagnostics | 1 | `unicorn` |
 | Mismatch | Other message | 1 | `@stylistic` |
 
 **Other position** has one known reason: Biome can only place a diagnostic on a token or a comment. ESLint can point inside one, for example at a character of a regular expression, and Biome then shows the start of the token or comment.
 
 <details>
-<summary>Mismatch: Other position (61)</summary>
+<summary>Mismatch: Other position (62)</summary>
 
+- `unicorn/comment-content`
 - `unicorn/no-manually-wrapped-comments`
 - `sonarjs/todo-tag`
 - `regexp/control-character-escape`
@@ -147,13 +147,6 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 - `regexp/no-dupe-characters-character-class`
 - `regexp/no-misleading-unicode-character`
 - `regexp/sort-character-class-elements`
-
-</details>
-
-<details>
-<summary>Error: not a callable function (1)</summary>
-
-- `unicorn/comment-content`
 
 </details>
 
