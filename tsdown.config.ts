@@ -6,7 +6,7 @@ export default defineConfig([
   {
     ...shared,
     entry: ['src/index.ts', 'src/cli.ts'],
-    target: 'node20.9',
+    target: 'node18.18',
     platform: 'node',
   },
   {

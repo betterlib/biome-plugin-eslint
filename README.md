@@ -45,9 +45,9 @@ The command lists the rules it leaves out:
 
 ## Requirements
 
-- Node.js 20.9 or a later 20.x release, or 22 and later. ESLint 10 needs 20.19 or 22.13
+- Node.js 18.18 or a later 18.x release, or 20 and later. Your ESLint version may need a newer one: ESLint 9 does not support 20.0 to 20.8, and ESLint 10 needs 20.19, 22.13 or 24
 - Biome 2.6.9 or a later 2.x release
-- ESLint 9.15 or a later 9.x release, or any 10.x release
+- ESLint 9.11 or a later 9.x release, or any 10.x release
 
 Tested with Biome 2.6.9 and 2.6.12. Biome's JavaScript plugins are a developer preview, so even a patch release of Biome can break this package.
 
