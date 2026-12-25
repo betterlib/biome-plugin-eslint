@@ -12,6 +12,7 @@ import {
   nodeModules,
   RESOLVE_FUNCTION,
 } from './node-features'
+import { createOmittedRule } from './omit-disabled-rules'
 import { removeTypeChecker } from './remove-type-checker'
 import { getRuntimePath } from './runtime-path'
 
@@ -28,6 +29,8 @@ type BundleOptions = {
   root?: string
   /** Core ESLint rules to include. Other names are ignored. */
   coreRules: string[]
+  /** Plugins that run before those of this package. */
+  plugins?: Plugin[]
 }
 
 // The minified build that esquery resolves to by default overflows Biome's stack while loading.
@@ -54,12 +57,7 @@ const onlyCoreRules = (names: string[]): Plugin => ({
       return { namespace: 'omitted-core-rule', path: 'omitted' }
     })
     onLoad({ filter: /.*/, namespace: 'omitted-core-rule' }, () => ({
-      contents: `
-        const message = "This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild."
-        module.exports = {
-          meta: { schema: false },
-          create: (context) => ({ Program: (node) => context.report({ node, message }) }),
-        }`,
+      contents: `module.exports = ${createOmittedRule()}`,
     }))
   },
 })
@@ -205,6 +203,7 @@ export const bundlePlugin = async ({
   outfile,
   root = '.',
   coreRules,
+  plugins = [],
 }: BundleOptions) => {
   const stdin = { contents, resolveDir }
   const unavailable = new Map<string, Set<string>>()
@@ -222,6 +221,7 @@ export const bundlePlugin = async ({
     outfile,
     platform: 'browser',
     plugins: [
+      ...plugins,
       await esModules(stdin),
       nodeModules((importer, id) => {
         const path = toSourcePath(importer)
