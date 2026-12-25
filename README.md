@@ -3,9 +3,11 @@
 > Run ESLint plugins inside Biome
 
 [![npm](https://img.shields.io/npm/v/biome-plugin-eslint)](https://www.npmjs.com/package/biome-plugin-eslint)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/betterlib/biome-plugin-eslint/ci.yml?branch=main)](https://github.com/betterlib/biome-plugin-eslint/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/betterlib/biome-plugin-eslint/ci.yml?branch=main&label=CI)](https://github.com/betterlib/biome-plugin-eslint/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
-[![Node](https://img.shields.io/node/v/biome-plugin-eslint)](https://www.npmjs.com/package/biome-plugin-eslint)
+[![ESLint](https://img.shields.io/github/package-json/dependency-version/betterlib/biome-plugin-eslint/peer/eslint?logo=eslint&label=ESLint)](#requirements)
+[![Biome](https://img.shields.io/github/package-json/dependency-version/betterlib/biome-plugin-eslint/peer/@biomejs/biome?logo=biome&label=Biome)](#requirements)
+[![Node.js](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbetterlib%2Fbiome-plugin-eslint%2Fmain%2Fpackage.json&query=%24.engines.node&logo=nodedotjs&label=Node.js)](#requirements)
 
 > [!WARNING]
 > This project is experimental and not ready for use yet.
