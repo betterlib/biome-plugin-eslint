@@ -13,6 +13,7 @@ import {
   nodeModules,
   RESOLVE_FUNCTION,
 } from './node-features'
+import { removeTypeChecker } from './remove-type-checker'
 import { getRuntimePath } from './runtime-path'
 
 type BundleOptions = {
@@ -248,7 +249,7 @@ export const bundlePlugin = async ({
     supported: { 'regexp-set-notation': false },
     write: false,
   })
-  const [{ text }] = outputFiles
+  const text = removeTypeChecker(outputFiles[0].text)
   const hasLargeModule = Object.values(metafile.outputs)
     .flatMap(({ inputs }) => Object.values(inputs))
     .some(({ bytesInOutput }) => bytesInOutput > LARGE_MODULE)

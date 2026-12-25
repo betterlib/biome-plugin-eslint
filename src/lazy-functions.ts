@@ -100,9 +100,10 @@ const getOuterNames = (names: Name[], functions: LargeFunction[]) => {
  * Biome's engine compiles the whole plugin in every thread, although large functions such as the
  * type checker of TypeScript never run. A direct `eval()` keeps the scope of the function.
  *
- * In Biome's engine, `eval()` can read `undefined` from an outer variable that no inner function
- * uses. The arrow function at the end never runs, but uses these variables for that reason. One use
- * is enough for all functions of the same scope.
+ * Biome's engine (Boa 0.22) keeps a variable for inner functions if one of them uses its name or
+ * contains `eval()`. It does not notice an `eval()` inside a method, which then reads `undefined`
+ * from variables around the method. The arrow function at the end never runs, but uses the names of
+ * all outer variables, so that they are kept. One use is enough for all functions of a scope.
  *
  * @example
  * makeLargeFunctionsLazy('const one = 1; function add(a) { return a + one }', 0)

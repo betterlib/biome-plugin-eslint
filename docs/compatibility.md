@@ -49,7 +49,7 @@ Each plugin ran all its rules at once, which is more than a usual config. The me
 | Plugin | ESLint | Threads | Memory in Biome | Time in Biome | Time in Node.js |
 | --- | --- | --- | --- | --- | --- |
 | `eslint-plugin-unicorn` | 10.17.0 | 4 | 1.7 GB | 44 s | 3 s |
-| `eslint-plugin-sonarjs` | 10.17.0 | 2 | 1.8 GB | 89 s | 5 s |
+| `eslint-plugin-sonarjs` | 10.17.0 | 2 | 1.4 GB | 73 s | 3 s |
 | `eslint-plugin-regexp` | 10.17.0 | 4 | 0.7 GB | 8 s | 1 s |
 | `eslint-plugin-promise` | 10.17.0 | 4 | 0.4 GB | 5 s | 1 s |
 | `@stylistic/eslint-plugin` | 10.17.0 | 4 | 0.7 GB | 12 s | 2 s |
@@ -59,7 +59,7 @@ Each plugin ran all its rules at once, which is more than a usual config. The me
 | `eslint-plugin-react-hooks` | 10.17.0 | 4 | 1.5 GB | 8 s | 1 s |
 | `eslint-plugin-jsx-a11y` | 9.39.5 | 4 | 1.1 GB | 7 s | 1 s |
 | `eslint-plugin-jsdoc` | 10.17.0 | 4 | 0.5 GB | 24 s | 2 s |
-| `@typescript-eslint/eslint-plugin` | 10.17.0 | 4 | 2.8 GB | 26 s | 1 s |
+| `@typescript-eslint/eslint-plugin` | 10.17.0 | 4 | 2.3 GB | 26 s | 2 s |
 | `eslint-plugin-import-x` | 10.17.0 | 4 | 0.9 GB | 20 s | 2 s |
 
 Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. The times include starting the program and vary between runs.

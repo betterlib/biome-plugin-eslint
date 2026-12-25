@@ -60,6 +60,20 @@ const cases: Record<string, string> = {
       return result
     }
     const test = () => { return wrap(1) }`,
+  'uses variables around a getter': `
+    const wrap = (outer, other) => ({ get value() { return large(); function large() { return [outer, other] } } })
+    const test = () => { return wrap(1, 2).value }`,
+  'uses variables around a class': `
+    const wrap = (outer, other) => {
+      let field = 0
+      return class {
+        #secret(input) { return large(); function large() { return [outer, input, ++field] } }
+        static create(input) { return large(); function large() { return [other, input, ++field] } }
+        run(input) { return [...this.#secret(input), this.nested(input)()] }
+        nested(input) { return () => large(); function large() { return [outer, other, input] } }
+      }
+    }
+    const test = () => { const Class = wrap(1, 2); return [new Class().run(3), Class.create(4)] }`,
   'uses variables named like the new parameters': `
     const $0 = 'outer'
     function large(a) { return [$0, a] }
