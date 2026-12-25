@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -67,7 +67,8 @@ const build = (root: string, options: { keepBiomeRules?: boolean } = {}) =>
   })
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'biome-plugin-eslint-'))
+  // The temporary directory of macOS is a symbolic link, but esbuild reports real paths.
+  directory = await realpath(await mkdtemp(join(tmpdir(), 'biome-plugin-eslint-')))
 })
 
 afterAll(() => rm(directory, { force: true, maxRetries: 5, recursive: true }))
