@@ -29,6 +29,7 @@ const fixture = {
     import { isRegExp } from 'node:util/types'
     import { ESLint, Linter, SourceCode } from 'eslint'
     import { builtinRules } from 'eslint/use-at-your-own-risk'
+    import globals from 'globals'
     import common from './common.cjs'
 
     const load = createRequire(import.meta.url)
@@ -59,6 +60,11 @@ const fixture = {
       regexpCheck: () => [isRegExp(/a/), isRegExp('a')],
       setNotation: () => 'a, b; c'.split(/[,;]/v),
       graphemes: () => Array.from(new Intl.Segmenter().segment('\u{1F468}‍\u{1F469}‍\u{1F467}é'), ({ index }) => index),
+      localeCompare: () => ['b', 'A', 'a', 'B', 'é', 'f', '_', '1', 'あ'].sort((a, b) => a.localeCompare(b)),
+      collator: () => ['a10', 'B', 'a2'].sort(new Intl.Collator('en', { numeric: true }).compare),
+      collatorWithoutNew: () => Intl.Collator('en', { sensitivity: 'base' }).compare('a', 'Á'),
+      unavailableOrder: () => 'a'.localeCompare('b', 'sv'),
+      globalsPackage: () => globals.browser.window,
       eslintClass: () => new CustomESLint(),
       sourceCodeClass: () => new CustomSourceCode(),
       eslintVersion: () => ESLint.version === Linter.version,
@@ -77,6 +83,8 @@ beforeAll(async () => {
     ...Object.fromEntries(
       Object.entries(fixture).map(([path, contents]) => [`fixture/${path}`, contents]),
     ),
+    'globals/package.json': JSON.stringify({ name: 'globals', main: 'index.js' }),
+    'globals/index.js': 'module.exports = { browser: { window: false } }',
     // The fixture must find ESLint, like a plugin that is installed next to it.
     'eslint/package.json': JSON.stringify({
       name: 'eslint',
@@ -177,6 +185,19 @@ it('fails like Node.js when a package is not installed', () => {
 
 it('provides JavaScript features that the engine lacks', () => {
   expect(results).toMatchObject({ graphemes: [0, 8], setNotation: ['a', ' b', ' c'] })
+})
+
+it('leaves the globals package unchanged', () => {
+  expect(results).toMatchObject({ globalsPackage: false })
+})
+
+it('compares strings like Node.js', () => {
+  expect(results).toMatchObject({
+    collator: ['a2', 'a10', 'B'],
+    collatorWithoutNew: 0,
+    localeCompare: ['_', '1', 'a', 'A', 'b', 'B', 'é', 'f', 'あ'],
+    unavailableOrder: { message: 'The order of the locale sv is not available in Biome plugins.' },
+  })
 })
 
 it('provides ESLint classes to extend and core rules that the config does not use', () => {

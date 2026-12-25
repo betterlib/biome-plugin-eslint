@@ -114,6 +114,43 @@ const universalEslint: Plugin = {
   },
 }
 
+// The order of all Unicode characters is large, so a thread only loads it when it compares strings.
+const globals: Plugin = {
+  name: 'globals',
+  setup: ({ onLoad, onResolve }) => {
+    // Configs import a package that is also called `globals`.
+    onResolve({ filter: /^biome-plugin-eslint:globals$/ }, ({ path }) => ({
+      namespace: 'globals',
+      path,
+    }))
+    onLoad({ filter: /.*/, namespace: 'globals' }, () => ({
+      contents: `
+        import ${JSON.stringify(getRuntimePath('shims/globals'))}
+        const load = () => require(${JSON.stringify(getRuntimePath('shims/collator'))})
+        // An engine with its own collator also compares strings correctly.
+        if (!Intl.Collator) {
+          Intl.Collator = function Collator(locales, options) {
+            if (!new.target) return new Collator(locales, options)
+            let collator
+            this.compare = (a, b) => {
+              collator ??= load().createCollator(locales, options)
+              return collator.compare(a, b)
+            }
+          }
+          // The method of the engine compares code units.
+          Object.defineProperty(String.prototype, "localeCompare", {
+            configurable: true,
+            value: function localeCompare(other, locales, options) {
+              return load().createCollator(locales, options).compare(this, other)
+            },
+            writable: true,
+          })
+        }`,
+      resolveDir: dirname(getRuntimePath('runtime')),
+    }))
+  },
+}
+
 /**
  * Bundles a module for Biome's JavaScript engine.
  *
@@ -137,7 +174,7 @@ export const bundlePlugin = async ({
     },
     external: ['@biomejs/runtime/plugin'],
     format: 'esm',
-    inject: [getRuntimePath('shims/globals')],
+    inject: ['biome-plugin-eslint:globals'],
     outfile,
     platform: 'browser',
     plugins: [
@@ -152,6 +189,7 @@ export const bundlePlugin = async ({
       onlyCoreRules(coreRules),
       coreRulesForPlugins,
       installedFiles,
+      globals,
     ],
     stdin,
     // Makes regular expression literals with the `v` flag use the patched `RegExp`.

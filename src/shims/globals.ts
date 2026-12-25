@@ -43,8 +43,6 @@ const defineMissing = (target: object, shims: Record<string, unknown>) => {
 // Biome's JavaScript engine lacks these features, which ESLint and its dependencies expect.
 defineMissing(globalThis, {
   Intl: {
-    // The order depends on the locale, so comparing code units would give wrong results.
-    Collator: unavailableClass('Intl.Collator', 'compare'),
     ListFormat: unavailableClass('Intl.ListFormat', 'format'),
     Segmenter,
   },
