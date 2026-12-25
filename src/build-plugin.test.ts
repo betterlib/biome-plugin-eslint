@@ -130,6 +130,41 @@ describe.concurrent('buildPlugin', () => {
     ).toEqual(['2:1'])
   })
 
+  // Node.js detects these ES modules by their syntax, because package.json does not set `type`.
+  it.each(['js', 'ts'])(
+    'imports CommonJS packages into eslint.config.%s like Node.js',
+    async (extension) => {
+      const root = join(directory, `typeless-${extension}`)
+      const plugin = `
+      Object.defineProperty(exports, '__esModule', { value: true })
+      exports.rules = {
+        report: { create: (context) => ({ Program: (node) => context.report({ node, message: 'works' }) }) },
+      }`
+      await writeFiles(root, {
+        'biome.json': JSON.stringify({ root: true, plugins: ['./biome-eslint.js'] }),
+        [`eslint.config.${extension}`]: `
+        import { existsSync } from 'node:fs'
+        import { plugins } from './plugins.${extension}'
+        import { rules } from './rules.cjs'
+        export default [{ plugins, rules }, { name: String(existsSync) }]`,
+        [`plugins.${extension}`]: `import plugin from 'compiled'\nexport const plugins = { plugin }`,
+        'rules.cjs': `module.exports = { rules: { 'plugin/report': 'error' } }`,
+        'node_modules/compiled/index.js': plugin,
+        'node_modules/compiled/package.json': JSON.stringify({ name: 'compiled' }),
+        'package.json': '{}',
+        'src/a.js': 'a\n',
+      })
+      const config = join(root, `eslint.config.${extension}`)
+
+      const { nodeModules } = await buildPlugin({ config, outfile: join(root, 'biome-eslint.js') })
+
+      expect(Object.keys(nodeModules)).toContain(config)
+      expect((await lintWithBiome(root)).map(({ message }) => message)).toEqual([
+        'works (plugin/report)',
+      ])
+    },
+  )
+
   it('reports an ESLint config that does not exist', async () => {
     await expect(buildPlugin({ config: join(directory, 'missing.js') })).rejects.toThrow(
       'missing.js',

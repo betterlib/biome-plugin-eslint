@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { builtinModules, createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import type { Plugin } from 'esbuild'
 import { getRuntimePath } from './runtime-path'
 
@@ -80,7 +80,7 @@ export const missingPackages: Plugin = {
   setup: ({ onLoad, onResolve, resolve }) => {
     onResolve({ filter: /^[^./]/ }, async ({ path, ...options }) => {
       const isStatic = options.kind !== 'require-call' && options.kind !== 'dynamic-import'
-      if (isStatic || options.pluginData === missingPackages) return undefined
+      if (isStatic || isAbsolute(path) || options.pluginData === missingPackages) return undefined
       const { importer, kind, namespace, resolveDir } = options
       const result = await resolve(path, {
         importer,
