@@ -43,8 +43,10 @@ The command lists the rules it leaves out:
 ## Requirements
 
 - Node.js >= 22
-- Biome 2.6.12
-- ESLint 10.17 or a later 10.x release
+- Biome 2.6.9 or a later 2.x release
+- ESLint 9.15 or a later 9.x release, or any 10.x release
+
+Tested with Biome 2.6.9 and 2.6.12. Biome's JavaScript plugins are a developer preview, so even a patch release of Biome can break this package.
 
 ## Contributing
 

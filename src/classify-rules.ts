@@ -1,7 +1,4 @@
 import type { Linter } from 'eslint'
-import biomeRules from './biome-rules.json' with { type: 'json' }
-
-const biomeEquivalents = new Map(Object.entries(biomeRules))
 
 const isEnabled = (entry: Linter.RuleEntry | undefined) => {
   const severity = Array.isArray(entry) ? entry[0] : entry
@@ -23,30 +20,37 @@ const collectTypeAwareRules = (config: Linter.Config[]) =>
     ),
   )
 
-/** Splits the rules that a flat config enables by whether ESLint should run them inside Biome. */
-export const classifyRules = (config: Linter.Config[], { keepBiomeRules = false } = {}) => {
-  const enabled = new Set(
-    config.flatMap(({ rules = {} }) =>
-      Object.entries(rules)
-        .filter(([, entry]) => isEnabled(entry))
-        .map(([id]) => id),
+/** Lists the rules that any object of a flat config enables. */
+export const listEnabledRules = (config: Linter.Config[]) =>
+  [
+    ...new Set(
+      config.flatMap(({ rules = {} }) =>
+        Object.entries(rules)
+          .filter(([, entry]) => isEnabled(entry))
+          .map(([id]) => id),
+      ),
     ),
-  )
+  ].sort()
+
+/**
+ * Splits the rules that a flat config enables by whether ESLint should run them inside Biome.
+ * `biomeEquivalents` maps ESLint rules to the Biome rules that replace them.
+ */
+export const classifyRules = (config: Linter.Config[], biomeEquivalents: Map<string, string>) => {
+  const ids = listEnabledRules(config)
   const typeAware = collectTypeAwareRules(config)
-  const biomeRuleOf = (id: string) => (keepBiomeRules ? undefined : biomeEquivalents.get(id))
-  const ids = [...enabled].sort()
 
   return {
     /** Rules that ESLint runs. */
-    rules: ids.filter((id) => !biomeRuleOf(id) && !typeAware.has(id)),
+    rules: ids.filter((id) => !biomeEquivalents.has(id) && !typeAware.has(id)),
     /** Rules left to Biome, with the name of the Biome rule. */
     biomeRules: Object.fromEntries(
       ids.flatMap((id) => {
-        const biomeRule = biomeRuleOf(id)
+        const biomeRule = biomeEquivalents.get(id)
         return biomeRule ? [[id, biomeRule]] : []
       }),
     ),
     /** Rules that cannot run because Biome has no type information for plugins. */
-    typeAwareRules: ids.filter((id) => !biomeRuleOf(id) && typeAware.has(id)),
+    typeAwareRules: ids.filter((id) => !biomeEquivalents.has(id) && typeAware.has(id)),
   }
 }

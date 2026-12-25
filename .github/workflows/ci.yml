@@ -34,3 +34,16 @@ jobs:
         env:
           PACKAGE_MANAGER: ${{ steps.install.outputs.manager }}
         run: '"$PACKAGE_MANAGER" run test:scripts'
+
+  # The oldest versions that `peerDependencies` allows. The lockfile covers the newest ones.
+  oldest-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install
+        with:
+          node-version: 24
+      - run: npm install --no-save eslint@9.15.0 @biomejs/biome@2.6.9 @biomejs/runtime@2.6.9
+      - run: npm run test

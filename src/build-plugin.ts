@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Linter } from 'eslint'
+import { findBiomeEquivalents } from './biome-equivalents'
 import { bundlePlugin, getRuntimePath } from './bundle'
-import { classifyRules } from './classify-rules'
+import { classifyRules, listEnabledRules } from './classify-rules'
 
 export type BuildPluginOptions = {
   /** Path of the ESLint flat config. Defaults to `eslint.config.*` in the current directory. */
@@ -46,7 +47,11 @@ export const buildPlugin = async ({
 }: BuildPluginOptions = {}) => {
   const configPath = resolve(config)
   const outputDirectory = dirname(resolve(outfile))
-  const classified = classifyRules(await loadConfig(configPath), { keepBiomeRules })
+  const eslintConfig = await loadConfig(configPath)
+  const classified = classifyRules(
+    eslintConfig,
+    keepBiomeRules ? new Map() : await findBiomeEquivalents(listEnabledRules(eslintConfig)),
+  )
   const options = {
     root: relative(outputDirectory, dirname(configPath)) || '.',
     disabledRules: [...Object.keys(classified.biomeRules), ...classified.typeAwareRules],
