@@ -51,19 +51,19 @@
     "ci": "biome ci",
     "prepublishOnly": "npm run build",
     "test:scripts": "node --test scripts/release/next-version.test.js",
-    "release:version": "node scripts/release/next-version.js",
-    "update:biome-rules": "node scripts/update-biome-rules.js"
+    "release:version": "node scripts/release/next-version.js"
   },
   "dependencies": {
-    "@biomejs/runtime": "2.6.12",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "pathe": "^2.0.3"
   },
   "peerDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "eslint": "^10.17.0"
+    "@biomejs/biome": "^2.6.9",
+    "eslint": "^9.15.0 || ^10.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@biomejs/runtime": "2.6.12",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",

@@ -15,8 +15,9 @@ export default defineConfig([
     entry: {
       runtime: 'src/runtime.ts',
       'shims/globals': 'src/shims/globals.ts',
-      'shims/path': 'src/shims/path.ts',
     },
+    // Biome provides this module when it loads the plugin
+    deps: { neverBundle: ['@biomejs/runtime/plugin'] },
     // Runs inside Biome after `bundlePlugin()` has bundled it
     target: 'es2024',
     platform: 'neutral',

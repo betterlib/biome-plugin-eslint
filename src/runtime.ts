@@ -22,7 +22,13 @@ const disableRules = (config: Linter.Config[], rules: string[]): Linter.Config[]
   ...config,
   {
     // Directives for the disabled rules would otherwise be reported as unused.
-    linterOptions: { reportUnusedDisableDirectives: 'off', reportUnusedInlineConfigs: 'off' },
+    linterOptions: {
+      reportUnusedDisableDirectives: 'off',
+      // ESLint versions without this option reject it, so only override it where it is in use.
+      ...(config.some(({ linterOptions }) => linterOptions?.reportUnusedInlineConfigs) && {
+        reportUnusedInlineConfigs: 'off',
+      }),
+    },
     rules: Object.fromEntries(rules.map((id) => [id, 'off'])),
   },
 ]

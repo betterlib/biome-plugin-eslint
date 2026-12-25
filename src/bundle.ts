@@ -1,5 +1,5 @@
 import { builtinModules, createRequire } from 'node:module'
-import { extname } from 'node:path'
+import { basename, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
@@ -24,9 +24,11 @@ export const getRuntimePath = (name: string) =>
 const unminifiedEsquery: Plugin = {
   name: 'unminified-esquery',
   setup: ({ onResolve, resolve }) => {
-    onResolve({ filter: /^esquery$/ }, ({ importer, kind, resolveDir }) =>
-      resolve('esquery/dist/esquery.js', { importer, kind, resolveDir }),
-    )
+    onResolve({ filter: /^esquery$/ }, async ({ importer, kind, resolveDir }) => {
+      const result = await resolve('esquery/dist/esquery.js', { importer, kind, resolveDir })
+      // A release without this file may load fine, so leave it to the default resolution.
+      return result.errors.length > 0 ? undefined : result
+    })
   },
 }
 
@@ -35,22 +37,30 @@ const unminifiedEsquery: Plugin = {
 const onlyCoreRules = (names: string[]): Plugin => ({
   name: 'only-core-rules',
   setup: ({ onLoad }) => {
-    const loaders = [...builtinRules.keys()].map((name) => {
-      const loader = names.includes(name) ? `require("./${name}")` : 'omittedRule'
-      return `[${JSON.stringify(name)}, () => ${loader}]`
+    onLoad({ filter: /[\\/]eslint[\\/]lib[\\/]rules[\\/][^\\/]+\.js$/ }, ({ path }) => {
+      const name = basename(path, '.js')
+      if (!builtinRules.has(name) || names.includes(name)) return undefined
+      return {
+        contents: `
+          const message = "This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild."
+          module.exports = {
+            meta: { schema: false },
+            create: (context) => ({ Program: (node) => context.report({ node, message }) }),
+          }`,
+      }
     })
-    onLoad({ filter: /[\\/]eslint[\\/]lib[\\/]rules[\\/]index\.js$/ }, () => ({
-      contents: `
-        const { LazyLoadingRuleMap } = require("./utils/lazy-loading-rule-map")
-        const message = "This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild."
-        const omittedRule = {
-          meta: { schema: false },
-          create: (context) => ({ Program: (node) => context.report({ node, message }) }),
-        }
-        module.exports = new LazyLoadingRuleMap([${loaders.join(', ')}])`,
-    }))
   },
 })
+
+// pathe needs nothing from Node.js and accepts the paths of every platform.
+const portablePath: Plugin = {
+  name: 'portable-path',
+  setup: ({ onResolve }) => {
+    onResolve({ filter: /^(node:)?path(\/(posix|win32))?$/ }, () => ({
+      path: require.resolve('pathe'),
+    }))
+  },
+}
 
 const createNodeModuleStub = (id: string) => {
   const functionNames = Object.entries(Object.getOwnPropertyDescriptors(require(id)))
@@ -75,9 +85,10 @@ const getPackageName = (path: string) =>
 const nodeModuleStubs = (onImport: (importer: string, id: string) => void): Plugin => ({
   name: 'node-module-stubs',
   setup: ({ onLoad, onResolve }) => {
-    const shimmed = new Set(['path'])
-    const modules = builtinModules.filter((id) => !id.startsWith('_') && !shimmed.has(id))
-    const names = modules.map((id) => id.replace(/^node:/, '')).join('|')
+    const names = builtinModules
+      .filter((id) => !id.startsWith('_'))
+      .map((id) => id.replace(/^node:/, ''))
+      .join('|')
     onResolve({ filter: new RegExp(`^(node:)?(${names})$`) }, ({ importer, path }) => {
       const id = `node:${path.replace(/^node:/, '')}`
       onImport(importer, id)
@@ -98,7 +109,6 @@ const nodeModuleStubs = (onImport: (importer: string, id: string) => void): Plug
 export const bundlePlugin = async ({ contents, resolveDir, outfile, coreRules }: BundleOptions) => {
   const nodeModules = new Map<string, Set<string>>()
   await build({
-    alias: { 'node:path': getRuntimePath('shims/path'), path: getRuntimePath('shims/path') },
     bundle: true,
     define: { 'process.env.NODE_ENV': '"production"', 'process.env.TIMING': 'undefined' },
     external: ['@biomejs/runtime/plugin'],
@@ -107,6 +117,7 @@ export const bundlePlugin = async ({ contents, resolveDir, outfile, coreRules }:
     outfile,
     platform: 'browser',
     plugins: [
+      portablePath,
       unminifiedEsquery,
       onlyCoreRules(coreRules),
       nodeModuleStubs((importer, id) => {
