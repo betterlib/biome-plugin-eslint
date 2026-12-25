@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { builtinModules, createRequire } from 'node:module'
+import { readdir, readFile } from 'node:fs/promises'
+import { builtinModules, createRequire, isBuiltin } from 'node:module'
 import { dirname, isAbsolute, join } from 'node:path'
 import type { Plugin } from 'esbuild'
 import { getRuntimePath } from './runtime-path'
@@ -19,6 +19,7 @@ const partialShims = new Map([
   ['node:assert', 'shims/assert'],
   ['node:assert/strict', 'shims/assert-strict'],
   ['node:fs', 'shims/fs'],
+  ['node:module', 'shims/module'],
   ['node:net', 'shims/net'],
   ['node:os', 'shims/os'],
   ['node:url', 'shims/url'],
@@ -26,16 +27,23 @@ const partialShims = new Map([
   ['node:util/types', 'shims/util-types'],
 ])
 
+// Older versions of Node.js do not list the modules that need the `node:` prefix.
+const builtinNames = [...builtinModules, 'sea', 'sqlite', 'test', 'test/reporters']
+  .flatMap((name) => [name, `node:${name}`])
+  .filter((name) => isBuiltin(name))
+
 const createNodeModule = (id: string) => {
   const functionNames = Object.entries(Object.getOwnPropertyDescriptors(require(id)))
     .filter(([, { value }]) => typeof value === 'function')
     .map(([name]) => name)
   const shim = partialShims.get(id)
   return `
-    const shim = ${shim ? `require(${JSON.stringify(getRuntimePath(shim))})` : '{}'}
+    const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
+    let shim = ${shim ? `require(${JSON.stringify(getRuntimePath(shim))})` : '{}'}
     const unavailable = (name) => () => {
-      throw new Error(name + " is not available in Biome plugins.")
+      throw createUnavailableError(name)
     }
+    ${id === 'node:module' ? `shim = { ...shim, isBuiltin: (name) => ${JSON.stringify(builtinNames)}.includes(name) }` : ''}
     const callModule = shim.default ?? unavailable(${JSON.stringify(id)})
     module.exports = function (...args) { return callModule(...args) }
     for (const name of ${JSON.stringify(functionNames)}) {
@@ -180,18 +188,56 @@ export const babelInsteadOfHermes: Plugin = {
   },
 }
 
-// Lets a package read its own package.json, which is the only file that is known to be needed.
-const embedManifest = async (path: string, source: string) => {
+/** Names of the variables that esbuild replaces these expressions with. */
+export const IMPORT_META = {
+  'import.meta.dirname': '__moduleDirname',
+  'import.meta.filename': '__moduleFilename',
+  'import.meta.url': '__moduleUrl',
+}
+
+// A package can read its package.json, and check which files are next to a module. No other files are
+// known to be needed.
+const embedPackageFiles = async (path: string, source: string) => {
   const location = parsePackagePath(path)
   const manifest = location && join(location.root, 'package.json')
-  if (!manifest || !source.includes('import.meta.dirname') || !existsSync(manifest)) return source
+  if (
+    !manifest ||
+    !/\bimport\.meta\.(dirname|filename|url)\b/.test(source) ||
+    !existsSync(manifest)
+  ) {
+    return source
+  }
   const root = `/node_modules/${location.name}`
-  const directory = `${root}${location.subpath.replace(/\/[^/]*$/, '')}`
+  const filename = root + location.subpath
+  const directory = filename.replace(/\/[^/]*$/, '')
   const file = [`${root}/package.json`, await readFile(manifest, 'utf8')]
+  const names = await readdir(dirname(path))
   return `
-    import { addPackagedFile } from ${JSON.stringify(getRuntimePath('shims/fs'))}
+    import { addPackagedDirectory, addPackagedFile } from ${JSON.stringify(getRuntimePath('shims/fs'))}
     addPackagedFile(...${JSON.stringify(file)})
-    ${source.replaceAll('import.meta.dirname', JSON.stringify(directory))}`
+    addPackagedDirectory(${JSON.stringify(directory)}, ${JSON.stringify(names)})
+    const ${IMPORT_META['import.meta.dirname']} = ${JSON.stringify(directory)}
+    const ${IMPORT_META['import.meta.filename']} = ${JSON.stringify(filename)}
+    const ${IMPORT_META['import.meta.url']} = ${JSON.stringify(`file://${encodeURI(filename)}`)}
+    ${source}`
+}
+
+/** Replaces the resolver of import plugins, a native addon, with a class that throws when used. */
+export const unavailableResolver: Plugin = {
+  name: 'unavailable-resolver',
+  setup: ({ onLoad, onResolve }) => {
+    onResolve({ filter: /^unrs-resolver$/ }, ({ path }) => ({ namespace: 'native-resolver', path }))
+    onLoad({ filter: /.*/, namespace: 'native-resolver' }, () => ({
+      contents: `
+        import { createUnavailableError } from ${JSON.stringify(getRuntimePath('shims/unavailable'))}
+        export class ResolverFactory {
+          constructor() {
+            throw createUnavailableError("unrs-resolver")
+          }
+        }`,
+      resolveDir: dirname(getRuntimePath('runtime')),
+    }))
+  },
 }
 
 /** Replaces the uses of `import.meta` that need the installed files of a package. */
@@ -201,7 +247,7 @@ export const installedFiles: Plugin = {
     onLoad({ filter: /\.[cm]?[jt]s$/, namespace: 'file' }, async ({ path }) => {
       const source = await readFile(path, 'utf8')
       const inlined = source.includes('import.meta.')
-        ? await embedManifest(path, inlineCreateRequire(source))
+        ? await embedPackageFiles(path, inlineCreateRequire(source))
         : source
       const contents = defineRequireResolve(path, inlined)
       return contents === source ? undefined : { contents, loader: 'default' }

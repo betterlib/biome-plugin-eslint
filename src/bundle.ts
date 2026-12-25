@@ -6,10 +6,12 @@ import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { esModules, toSourcePath } from './es-modules'
 import {
   babelInsteadOfHermes,
+  IMPORT_META,
   installedFiles,
   missingPackages,
   nodeModules,
   RESOLVE_FUNCTION,
+  unavailableResolver,
 } from './node-features'
 import { getRuntimePath } from './runtime-path'
 
@@ -168,6 +170,9 @@ const globals: Plugin = {
           })
         }
 
+        // Only the modules of packages declare these variables themselves.
+        for (const name of ${JSON.stringify(Object.values(IMPORT_META))}) globalThis[name] = undefined
+
         let urlModule
         const loadUrlModule = () => (urlModule ??= require("whatwg-url"))
         const lazyUrlClass = (name) => new Proxy(function () {}, {
@@ -205,6 +210,7 @@ export const bundlePlugin = async ({
   await build({
     bundle: true,
     define: {
+      ...IMPORT_META,
       ESLINT_ROOT: JSON.stringify(root),
       'process.env.NODE_ENV': '"production"',
       'require.resolve': RESOLVE_FUNCTION,
@@ -221,6 +227,7 @@ export const bundlePlugin = async ({
         unavailable.set(path, (unavailable.get(path) ?? new Set()).add(id))
       }),
       babelInsteadOfHermes,
+      unavailableResolver,
       unminifiedEsquery,
       universalEslint,
       missingPackages,

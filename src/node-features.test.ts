@@ -27,13 +27,29 @@ const fixture = {
       },
       unknownPackage: (context) => require.resolve(context.filename),
     }`,
+  'node_modules/own-files/package.json': JSON.stringify({ type: 'module', version: '1.2.3' }),
+  'node_modules/own-files/lib/require.js': `
+    import { createRequire } from 'node:module'
+    const url = import.meta.url
+    export const load = url ? createRequire(url) : require`,
+  'node_modules/own-files/lib/index.js': `
+    import { existsSync } from 'node:fs'
+    import { basename, dirname, join } from 'node:path'
+    import { fileURLToPath } from 'node:url'
+    import { load } from './require.js'
+    const file = fileURLToPath(import.meta.url)
+    export const { version } = load('../package.json')
+    export const existing = ['require.js', 'REQUIRE.js'].map((name) => existsSync(join(dirname(file), name)))
+    export const names = [basename(file), basename(import.meta.dirname), basename(import.meta.filename)]
+    export const text = 'import.meta.url'
+    export const loadOther = () => load('./require.js')`,
   'data.json': JSON.stringify({ from: 'data.json' }),
   'large.json': JSON.stringify({ 'a-b': 'x'.repeat(10_000) }),
   'index.js': `
     import assert from 'node:assert'
     import strictAssert from 'node:assert/strict'
     import { existsSync, readFileSync } from 'node:fs'
-    import { createRequire } from 'node:module'
+    import { createRequire, isBuiltin } from 'node:module'
     import { isIP } from 'node:net'
     import { homedir } from 'node:os'
     import path, { join } from 'node:path'
@@ -45,6 +61,7 @@ const fixture = {
     import { ESLint, Linter, SourceCode } from 'eslint'
     import { builtinRules } from 'eslint/use-at-your-own-risk'
     import globals from 'globals'
+    import * as ownFiles from 'own-files/lib/index.js'
     import common from './common.cjs'
     import large from './large.json' with { type: 'json' }
 
@@ -75,6 +92,16 @@ const fixture = {
       assertFails: () => assert(false, 'custom message'),
       looseAssertFails: () => assert.equal(1, 2),
       strictAssertFails: () => strictAssert.equal(1, '1'),
+      builtins: () => ['fs', 'node:fs', 'node:test', 'test', 'eslint'].map((name) => isBuiltin(name)),
+      ownFiles: () => [ownFiles.version, ownFiles.existing, ownFiles.names, ownFiles.text],
+      otherModule: () => ownFiles.loadOther(),
+      unavailableStack: () => {
+        try {
+          return existsSync('biome.json')
+        } catch (error) {
+          return error.stack
+        }
+      },
       createdRequire: () => load('./data.json'),
       largeJson: () => [large['a-b'].length, load('./large.json')['a-b'].length],
       typescript: () => load('typescript'),
@@ -154,7 +181,7 @@ beforeAll(async () => {
     const report = {
       create: (context) => ({
         Program: (node) => {
-          for (const [name, feature] of Object.entries(features)) {
+          for (const [name, feature] of Object.entries({ ...features, configUrl: () => String(import.meta.url) })) {
             const data = { text: encodeURIComponent(JSON.stringify([name, run(feature, context)])) }
             context.report({ node, message: '{{text}}', data })
           }
@@ -216,10 +243,15 @@ it('provides node:assert, node:os and node:util functions', () => {
 
 it('loads the files of a package, and fails for other files', () => {
   expect(results).toMatchObject({
+    builtins: [true, true, true, false, false],
+    configUrl: 'undefined',
     createdRequire: { from: 'data.json' },
     largeJson: [10_000, 10_000],
+    otherModule: { message: 'require("./require.js") is not available in Biome plugins.' },
+    ownFiles: ['1.2.3', [true, false], ['index.js', 'lib', 'index.js'], 'import.meta.url'],
     otherFile: { message: 'node:fs.readFileSync is not available in Biome plugins.' },
     ownManifest: 'fixture',
+    unavailableStack: 'Error: node:fs.existsSync is not available in Biome plugins.',
     unavailableFunction: { message: 'node:fs.existsSync is not available in Biome plugins.' },
   })
 })
