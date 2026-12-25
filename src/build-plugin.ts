@@ -5,6 +5,7 @@ import type { Linter } from 'eslint'
 import { findBiomeEquivalents } from './biome-equivalents'
 import { bundlePlugin } from './bundle'
 import { classifyRules, listEnabledRules } from './classify-rules'
+import { omitDisabledRules } from './omit-disabled-rules'
 import { getRuntimePath } from './runtime-path'
 
 export type BuildPluginOptions = {
@@ -62,6 +63,7 @@ export const buildPlugin = async ({
       export const eslint = createEslintRule(config, ${JSON.stringify({ disabledRules })})`,
     coreRules: classified.rules,
     outfile: resolve(outfile),
+    plugins: [omitDisabledRules(eslintConfig, classified.rules)],
     resolveDir: dirname(configPath),
     root: relative(outputDirectory, dirname(configPath)) || '.',
   })
