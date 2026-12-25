@@ -3,6 +3,7 @@ import { breaksLazyGetters, definePropertyKeepingGetters } from './define-proper
 import { formatList } from './list-format'
 import process from './process'
 import { PatchedRegExp } from './regexp'
+import { Utf8Decoder, Utf8Encoder } from './text-encoding'
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value instanceof Object && Object.getPrototypeOf(value) === Object.prototype
@@ -26,14 +27,6 @@ const unavailable = (name: string) => () => {
   throw new Error(`${name} is not available in Biome plugins.`)
 }
 
-// Packages create instances when they load, so only the methods throw.
-const unavailableClass = (name: string, method: string) =>
-  class {
-    constructor() {
-      Object.assign(this, { [method]: unavailable(`${name}.${method}`) })
-    }
-  }
-
 const defineMissing = (target: object, shims: Record<string, unknown>) => {
   for (const [name, value] of Object.entries(shims)) {
     if (!(name in target)) {
@@ -53,14 +46,8 @@ defineMissing(globalThis, {
     },
     Segmenter,
   },
-  TextDecoder: unavailableClass('TextDecoder', 'decode'),
-  TextEncoder: unavailableClass('TextEncoder', 'encode'),
-  // ESLint only needs `instanceof URL`.
-  URL: class {
-    constructor() {
-      throw new Error('URL is not available in Biome plugins.')
-    }
-  },
+  TextDecoder: Utf8Decoder,
+  TextEncoder: Utf8Encoder,
   clearInterval: ignore,
   clearTimeout: ignore,
   console: { debug: ignore, error: ignore, info: ignore, log: ignore, warn: ignore },

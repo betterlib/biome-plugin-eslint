@@ -120,7 +120,7 @@ const universalEslint: Plugin = {
   },
 }
 
-// The order of all Unicode characters is large, so a thread only loads it when it compares strings.
+// The data for comparing strings and parsing URLs is large, so a thread only loads it when needed.
 const globals: Plugin = {
   name: 'globals',
   setup: ({ onLoad, onResolve }) => {
@@ -151,7 +151,22 @@ const globals: Plugin = {
             },
             writable: true,
           })
-        }`,
+        }
+
+        let urlModule
+        const loadUrlModule = () => (urlModule ??= require("whatwg-url"))
+        const lazyUrlClass = (name) => new Proxy(function () {}, {
+          construct: (_target, args) => new (loadUrlModule()[name])(...args),
+          get: (_target, key) => {
+            // ESLint checks values with \`instanceof\`, which must not load the module.
+            if (key === Symbol.hasInstance) {
+              return (value) => Boolean(urlModule) && value instanceof urlModule[name]
+            }
+            return loadUrlModule()[name][key]
+          },
+        })
+        globalThis.URL ??= lazyUrlClass("URL")
+        globalThis.URLSearchParams ??= lazyUrlClass("URLSearchParams")`,
       resolveDir: dirname(getRuntimePath('runtime')),
     }))
   },

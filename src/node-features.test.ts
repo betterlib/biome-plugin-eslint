@@ -38,6 +38,7 @@ const fixture = {
     import path, { join } from 'node:path'
     import * as pathNamespace from 'path'
     import process, { cwd } from 'node:process'
+    import { URL as ImportedURL } from 'node:url'
     import { isDeepStrictEqual } from 'node:util'
     import { isRegExp } from 'node:util/types'
     import { ESLint, Linter, SourceCode } from 'eslint'
@@ -84,6 +85,25 @@ const fixture = {
       graphemes: () => Array.from(new Intl.Segmenter().segment('\u{1F468}‍\u{1F469}‍\u{1F467}é'), ({ index }) => index),
       addressVersions: () => [isIP('127.0.0.1'), isIP('::1'), isIP('text')],
       listFormat: () => new Intl.ListFormat('en-US', { type: 'disjunction' }).format(['a', 'b', 'c']),
+      urls: () => {
+        const isUrlBeforeUse = {} instanceof URL
+        const url = new URL('../b?q=あ#c', 'HTTP://ユーザー.example:80/a/')
+        return [
+          url.href,
+          url.searchParams.get('q'),
+          url instanceof URL && url instanceof ImportedURL,
+          isUrlBeforeUse || {} instanceof URL,
+          URL.canParse('http://a b/'),
+          new URLSearchParams({ a: '1 2' }).toString(),
+        ]
+      },
+      invalidUrl: () => {
+        try {
+          return new URL('text')
+        } catch (error) {
+          return error instanceof TypeError
+        }
+      },
       localeCompare: () => ['b', 'A', 'a', 'B', 'é', 'f', '_', '1', 'あ'].sort((a, b) => a.localeCompare(b)),
       collator: () => ['a10', 'B', 'a2'].sort(new Intl.Collator('en', { numeric: true }).compare),
       collatorWithoutNew: () => Intl.Collator('en', { sensitivity: 'base' }).compare('a', 'Á'),
@@ -228,6 +248,15 @@ it('reads a getter that replaces itself with its value', () => {
 
 it('joins lists and classifies IP addresses like Node.js', () => {
   expect(results).toMatchObject({ addressVersions: [4, 6, 0], listFormat: 'a, b, or c' })
+})
+
+it('parses URLs like Node.js', () => {
+  const { href } = new URL('../b?q=あ#c', 'HTTP://ユーザー.example:80/a/')
+
+  expect(results).toMatchObject({
+    invalidUrl: true,
+    urls: [href, 'あ', true, false, false, 'a=1+2'],
+  })
 })
 
 it('compares strings like Node.js', () => {
