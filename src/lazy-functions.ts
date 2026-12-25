@@ -100,14 +100,16 @@ const getOuterNames = (names: Name[], functions: LargeFunction[]) => {
  * Biome's engine compiles the whole plugin in every thread, although large functions such as the
  * type checker of TypeScript never run. A direct `eval()` keeps the scope of the function.
  *
- * Biome's engine (Boa 0.22) keeps a variable for inner functions if one of them uses its name or
- * contains `eval()`. It does not notice an `eval()` inside a method, which then reads `undefined`
- * from variables around the method. The arrow function at the end never runs, but uses the names of
- * all outer variables, so that they are kept. One use is enough for all functions of a scope.
+ * Biome's engine (Boa 0.22) stores a variable where inner functions can read it if one of them uses
+ * its name. The arrow function at the end never runs, but uses the names of all outer variables for
+ * that reason. One use is enough for all functions of a scope.
+ *
+ * An `eval()` would make the engine store all variables of all functions around it that way, which
+ * slows them down. It ignores an `eval()` in a method.
  *
  * @example
  * makeLargeFunctionsLazy('const one = 1; function add(a) { return a + one }', 0)
- * // => 'const one = 1; var add$lazy; function add($0) { return (add$lazy ??= eval("(function(a) { return a + one })")).apply(this, arguments); () => [add, one] }'
+ * // => 'const one = 1; var add$lazy; function add($0) { return (add$lazy ??= ({ load() { return eval("(function(a) { return a + one })") } }).load()).apply(this, arguments); () => [add, one] }'
  */
 export const makeLargeFunctionsLazy = (source: string, minimumLength: number) => {
   const { names, program } = parseWithNames(source)
@@ -130,7 +132,7 @@ export const makeLargeFunctionsLazy = (source: string, minimumLength: number) =>
     for (const newName of newNames) used.add(newName)
     const code = JSON.stringify(`(function${source.slice(node.id.end, node.end)})`)
     const parameters = Array.from({ length: countParameters(node) }, (_, number) => `$${number}`)
-    return `${before}var ${name}$lazy; function ${name}(${parameters.join(', ')}) { return (${name}$lazy ??= eval(${code})).apply(this, arguments); () => [${newNames.join(', ')}] }`
+    return `${before}var ${name}$lazy; function ${name}(${parameters.join(', ')}) { return (${name}$lazy ??= ({ load() { return eval(${code}) } }).load()).apply(this, arguments); () => [${newNames.join(', ')}] }`
   })
   return parts.join('') + source.slice(end)
 }

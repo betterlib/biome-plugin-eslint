@@ -130,6 +130,6 @@ it('only changes functions of the minimum length', () => {
 
   expect(makeLargeFunctionsLazy(small, 100)).toBe(small)
   expect(makeLargeFunctionsLazy(`${small}\n${large}\nlarge()`, 100)).toBe(
-    `${small}\nvar large$lazy; function large($0, $1) { return (large$lazy ??= eval(${JSON.stringify(`(function${large.slice('function large'.length)})`)})).apply(this, arguments); () => [] }\nlarge()`,
+    `${small}\nvar large$lazy; function large($0, $1) { return (large$lazy ??= ({ load() { return eval(${JSON.stringify(`(function${large.slice('function large'.length)})`)}) } }).load()).apply(this, arguments); () => [] }\nlarge()`,
   )
 })

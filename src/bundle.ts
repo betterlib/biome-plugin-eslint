@@ -195,9 +195,9 @@ const globals: Plugin = {
 }
 
 // Finding large functions takes about a second. That only pays off for modules like TypeScript, of
-// which a linter runs a small part. Smaller functions do not reduce the memory use further.
+// which a linter runs a small part. A limit of 2 KB made linting slower than 10 KB, for the same memory.
 const LARGE_MODULE = 5_000_000
-const LARGE_FUNCTION = 2_000
+const LARGE_FUNCTION = 10_000
 
 /**
  * Bundles a module for Biome's JavaScript engine.
