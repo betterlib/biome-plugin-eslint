@@ -149,6 +149,60 @@ describe.concurrent('diagnostics', () => {
   })
 })
 
+describe.concurrent('failing rules', () => {
+  it('reports each one and keeps the diagnostics of the others', async () => {
+    const root = await createProject(
+      'failing',
+      `
+      const fail = (message) => { throw new Error(message) }
+      const rules = {
+        first: { create: () => fail('in create') },
+        second: { create: () => ({ Identifier: () => fail('in a visitor') }) },
+        third: { create: () => ({ 'Program:exit': () => fail('on exit') }) },
+        works: { create: (context) => ({ Literal: (node) => context.report({ node, message: 'works' }) }) },
+      }
+      export const eslint = createEslintRule({
+        plugins: { test: { rules } },
+        rules: {
+          'test/first': 'error',
+          'test/second': 'warn',
+          'test/works': 'warn',
+          'test/third': 'error',
+          'no-var': 'error',
+        },
+      })`,
+      { 'a.js': 'var a = 1\n', 'empty.js': '' },
+    )
+
+    const diagnostics = (await lintWithBiome(root)).map(({ path, severity, start, message }) => [
+      path,
+      severity,
+      start,
+      message.split('\n')[0],
+    ])
+
+    expect(diagnostics.sort()).toEqual([
+      [
+        'a.js',
+        'error',
+        '1:1',
+        `Rule "test/first" failed: Error while loading rule 'test/first': in create`,
+      ],
+      ['a.js', 'error', '1:1', 'Rule "test/second" failed: in a visitor'],
+      ['a.js', 'error', '1:1', 'Rule "test/third" failed: on exit'],
+      ['a.js', 'error', '1:1', 'Unexpected var, use let or const instead. (no-var)'],
+      ['a.js', 'warning', '1:9', 'works (test/works)'],
+      [
+        'empty.js',
+        'error',
+        '1:1',
+        `Rule "test/first" failed: Error while loading rule 'test/first': in create`,
+      ],
+      ['empty.js', 'error', '1:1', 'Rule "test/third" failed: on exit'],
+    ])
+  })
+})
+
 describe.concurrent('speed', () => {
   it('prepares the config once for all files that a thread checks', async () => {
     const root = await createProject(

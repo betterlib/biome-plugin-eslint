@@ -112,8 +112,8 @@ describe.concurrent('buildPlugin', () => {
       [
         'reads-file.js',
         'error',
-        '0:0',
-        'Rule eslint errored: Error: node:fs.readFileSync is not available in Biome plugins.',
+        '1:1',
+        'Rule "local/reads-file" failed: node:fs.readFileSync is not available in Biome plugins.',
       ],
     ])
   })
