@@ -45,17 +45,17 @@ The command lists the rules it leaves out:
 
 ## Requirements
 
-- Node.js 18, 20, 22, or 24 and later
-- Biome 2.6.9 or a later 2.x release
-- ESLint 9.11 or a later 9.x release, or any 10.x release
+- Node.js **18**, **20**, **22**, or **24** and later
+- Biome **2.6.9** or a later **2.x** release
+- ESLint **9.11** or a later **9.x** release, or any **10.x** release
 
 > [!WARNING]
 > The Node.js versions you can use depend on your ESLint version. ESLint 10 does not support Node.js 18.
 >   
-> | ESLint | Node.js 18 | Node.js 20 | Node.js 22 | Node.js 24 and later |
-> |---|---|---|---|---|
-> | 9.x | 18.18 or later | 20.9 or later | All | All |
-> | 10.x | Not supported | 20.19 or later | 22.13 or later | All |
+> | ESLint | Node.js |
+> |---|---|
+> | 9.x | `^18.18.0 \|\| ^20.9.0 \|\| ^22.0.0 \|\| >=24.0.0` |
+> | 10.x | `^20.19.0 \|\| ^22.13.0 \|\| >=24.0.0` |
 
 CI tests the oldest supported Biome release and the one pinned in [package.json](./package.json). Biome's JavaScript plugins are a developer preview, so even a patch release of Biome can break this package.
 
