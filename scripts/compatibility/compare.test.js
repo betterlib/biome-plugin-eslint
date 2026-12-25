@@ -5,38 +5,68 @@ import { compareRules, parseBiomeDiagnostics, toBiomePosition } from './compare.
 const at = (start, message, path = 'a.js') => ({ path, start, message })
 const rule = (start, message, path = 'a.js') => ({ path, start, message, ruleId: 'x/y' })
 
+const LIMITATION =
+  'Rule "x/y" may miss problems or report wrong ones: fs is not available in Biome plugins.'
+
 const cases = [
-  ['equal diagnostics match', [rule('1:1', 'm')], [at('1:1', 'm (x/y)')], 'match'],
+  ['equal diagnostics match', [rule('1:1', 'm')], [at('1:1', 'm (x/y)')], 'same'],
   ['no diagnostics verify nothing', [], [], 'unverified'],
-  ['a column differs', [rule('1:2', 'm')], [at('1:1', 'm (x/y)')], 'mismatch', 'Other position'],
-  ['a line differs', [rule('2:1', 'm')], [at('1:1', 'm (x/y)')], 'mismatch', 'Other position'],
-  ['a message differs', [rule('1:1', 'm')], [at('1:1', 'n (x/y)')], 'mismatch', 'Other message'],
+  ['a column differs', [rule('1:2', 'm')], [at('1:1', 'm (x/y)')], 'moved'],
+  ['a line differs', [rule('2:1', 'm')], [at('1:1', 'm (x/y)')], 'moved'],
+  ['a message differs', [rule('1:1', 'm')], [at('1:1', 'n (x/y)')], 'different', 'Other message'],
   [
     'a repeated diagnostic is missing',
     [rule('1:1', 'm'), rule('1:1', 'm')],
     [at('1:1', 'm (x/y)')],
-    'mismatch',
+    'different',
     'Missing diagnostics',
   ],
-  ['a diagnostic is added', [], [at('1:1', 'm (x/y)')], 'mismatch', 'Additional diagnostics'],
+  ['a diagnostic is added', [], [at('1:1', 'm (x/y)')], 'different', 'Additional diagnostics'],
   [
     'a rule fails',
     [rule('1:1', 'm')],
     [at('1:1', `Rule "x/y" failed: Error while loading rule 'x/y': no fs\nOccurred while linting`)],
-    'error',
+    'different',
     'no fs',
+  ],
+  [
+    'a rule fails because a feature is not available',
+    [rule('1:1', 'm')],
+    [at('1:1', 'Rule "x/y" failed: fs is not available in Biome plugins.')],
+    'unavailable',
+    'fs is not available in Biome plugins.',
+  ],
+  [
+    'a feature is not available and the diagnostics differ',
+    [],
+    [at('1:1', LIMITATION), at('1:1', 'm (x/y)')],
+    'unavailable',
+    'fs is not available in Biome plugins.',
+  ],
+  [
+    'a feature is not available but nothing was reported',
+    [],
+    [at('1:1', LIMITATION)],
+    'unavailable',
+    'fs is not available in Biome plugins.',
+  ],
+  [
+    'a feature is not available but the diagnostics are equal',
+    [rule('1:1', 'm')],
+    [at('1:1', LIMITATION), at('1:1', 'm (x/y)')],
+    'same',
   ],
   [
     'a general message that Node.js also reports is not a failure',
     [rule('1:1', 'm'), { ...rule('1:1', 'config'), ruleId: null }],
     [at('1:1', 'm (x/y)'), at('1:1', 'config')],
-    'match',
+    'same',
   ],
   [
     'files that fail as a whole are ignored',
     [rule('1:1', 'm'), rule('1:1', 'm', 'deep.js')],
     [at('1:1', 'm (x/y)'), at('1:1', 'Parsing error: stack', 'deep.js')],
-    'match',
+    'same',
   ],
 ]
 

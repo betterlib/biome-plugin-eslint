@@ -11,7 +11,6 @@ import {
   missingPackages,
   nodeModules,
   RESOLVE_FUNCTION,
-  unavailableResolver,
 } from './node-features'
 import { getRuntimePath } from './runtime-path'
 
@@ -108,9 +107,10 @@ const universalEslint: Plugin = {
     onLoad({ filter: /.*/, namespace: 'eslint' }, ({ path }) => ({
       contents: `
         const { Linter } = require(${JSON.stringify(path)})
+        const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
         const unavailableClass = (name) => class {
           static version = Linter.version
-          constructor() { throw new Error(name + " is not available in Biome plugins.") }
+          constructor() { throw createUnavailableError(name) }
         }
         module.exports = {
           ESLint: unavailableClass("ESLint"),
@@ -227,7 +227,6 @@ export const bundlePlugin = async ({
         unavailable.set(path, (unavailable.get(path) ?? new Set()).add(id))
       }),
       babelInsteadOfHermes,
-      unavailableResolver,
       unminifiedEsquery,
       universalEslint,
       missingPackages,

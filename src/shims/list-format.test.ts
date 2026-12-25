@@ -14,5 +14,5 @@ describe.each(['conjunction', 'disjunction', 'unit'] as const)('%s', (type) => {
 })
 
 it('fails for languages that join lists in another way', () => {
-  expect(() => formatList(['a', 'b'], 'en-GB')).toThrow('are not available in Biome plugins.')
+  expect(() => formatList(['a', 'b'], 'en-GB')).toThrow('is not available in Biome plugins.')
 })

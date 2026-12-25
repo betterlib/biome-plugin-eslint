@@ -1,4 +1,5 @@
 import { compare } from 'unicode-collation'
+import { createUnavailableError } from './unavailable'
 
 // The other languages sort some characters differently, which needs data that is not in the bundle.
 const defaultOrderLocale = /^(?:de|en|ga|id|it|ms|nl|pt|sw|zu)(?:-[a-z]{2})?$|^fr(?:-fr)?$/i
@@ -27,7 +28,7 @@ const supportedOptions: Record<string, unknown[]> = {
  */
 const prefixNumbersWithLength = (text: string) => {
   if (/(?!\d)\p{N}/u.test(text)) {
-    throw new Error(`Comparing the numbers in ${text} is not available in Biome plugins.`)
+    throw createUnavailableError(`Comparing the numbers in ${text}`)
   }
   return text.replace(/\d+/g, (digits) => {
     const value = digits.replace(/^0+/, '')
@@ -49,11 +50,11 @@ export const createCollator = (
 ) => {
   const [locale = 'en'] = [locales].flat()
   if (!defaultOrderLocale.test(locale)) {
-    throw new Error(`The order of the locale ${locale} is not available in Biome plugins.`)
+    throw createUnavailableError(`The order of the locale ${locale}`)
   }
   for (const [name, value] of Object.entries(options)) {
     if (value !== undefined && supportedOptions[name]?.includes(value) === false) {
-      throw new Error(`The collator option ${name}: ${value} is not available in Biome plugins.`)
+      throw createUnavailableError(`The collator option ${name}: ${value}`)
     }
   }
   const { numeric = false, sensitivity = 'variant' } = options

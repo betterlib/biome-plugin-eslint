@@ -1,3 +1,5 @@
+import { createUnavailableError } from './unavailable'
+
 type ListFormatOptions = Pick<Intl.ListFormatOptions, 'style' | 'type'>
 
 const getSeparators = ({ style = 'long', type = 'conjunction' }: ListFormatOptions) => {
@@ -22,7 +24,7 @@ export const formatList = (
 ) => {
   const [locale = 'en-US'] = [locales].flat()
   if (!/^en(?:-US)?$/i.test(locale)) {
-    throw new Error(`Lists in the locale ${locale} are not available in Biome plugins.`)
+    throw createUnavailableError(`Formatting lists in the locale ${locale}`)
   }
   const { pair, middle, last } = getSeparators(options)
   const list = [...items]

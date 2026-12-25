@@ -1,3 +1,5 @@
+import { createUnavailableError } from './unavailable'
+
 const REPLACEMENT = 0xfffd
 
 /** `TextEncoder` without `encodeInto()`. */
@@ -65,14 +67,14 @@ export class Utf8Decoder {
 
   constructor(label = 'utf-8', { fatal = false, ignoreBOM = false } = {}) {
     if (!/^\s*utf-?8\s*$/i.test(label)) {
-      throw new RangeError(`The encoding ${label} is not available in Biome plugins.`)
+      throw createUnavailableError(`The encoding ${label}`)
     }
     this.fatal = fatal
     this.ignoreBOM = ignoreBOM
   }
 
   decode(input: ArrayBuffer | ArrayBufferView = new Uint8Array(), { stream = false } = {}) {
-    if (stream) throw new Error('Decoding a stream is not available in Biome plugins.')
+    if (stream) throw createUnavailableError('Decoding a stream')
     const bytes = ArrayBuffer.isView(input)
       ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
       : new Uint8Array(input)
