@@ -14,21 +14,38 @@
 
 ## Usage
 
-Build a Biome plugin from your ESLint flat config:
+Install the package next to ESLint and Biome:
 
 ```sh
-npx biome-plugin-eslint --config eslint.config.js --out-file biome-eslint.js
+npm install --save-dev biome-plugin-eslint eslint @biomejs/biome
 ```
 
-Then add it to `biome.json` and run `biome lint`:
+Build the plugin before every `biome lint` in `package.json`. It is then always up to date with your ESLint flat config and your ESLint plugins:
 
 ```json
 {
+  "scripts": {
+    "lint": "biome-plugin-eslint && biome lint"
+  }
+}
+```
+
+Add the plugin to `biome.json`, and keep Biome from checking and formatting the generated file:
+
+```json
+{
+  "files": {
+    "includes": ["**", "!biome-eslint.js"]
+  },
   "plugins": ["./biome-eslint.js"]
 }
 ```
 
-Rebuild the plugin whenever the ESLint config or an ESLint plugin changes. Run `npx biome-plugin-eslint --help` for all options.
+Add `biome-eslint.js` to `.gitignore`, then run `npm run lint`.
+
+Biome reports an error while the plugin file is missing, so build it once after cloning, before you open the project in an editor. You can run `biome-plugin-eslint` in the `prepare` script to do that on `npm install`, but `npm ci --omit=dev` then fails, because it runs `prepare` without installing the package.
+
+Building takes about 1 second, or about 5 seconds with typescript-eslint. Pass `--quiet` to print only errors. Run `npx biome-plugin-eslint --help` for all options.
 
 The command lists the rules it leaves out:
 
