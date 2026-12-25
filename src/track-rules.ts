@@ -8,26 +8,47 @@ const copyWith = <Value extends object>(value: Value, changes: Partial<Value>): 
     ...Object.getOwnPropertyDescriptors(changes),
   })
 
+let failures = new Map<string, unknown>()
+
+/** Returns the rules that threw since the last call, and forgets them. */
+export const takeFailures = () => {
+  const taken = failures
+  failures = new Map()
+  return taken
+}
+
+// Catches errors, so that ESLint continues and one run finds every rule that fails.
+const runRule = <Result>(ruleId: string, run: () => Result) => {
+  if (failures.has(ruleId)) return undefined
+  setRunningRule(ruleId)
+  try {
+    return run()
+  } catch (error) {
+    failures.set(ruleId, error)
+    return undefined
+  }
+}
+
 const trackRule = (ruleId: string, rule: Rule.RuleModule) =>
   copyWith(rule, {
     create: (context) => {
-      setRunningRule(ruleId)
-      const listeners = Object.entries(rule.create(context) ?? {})
+      const listeners = Object.entries(runRule(ruleId, () => rule.create(context)) ?? {})
       return Object.fromEntries(
         listeners.map(([selector, listener]) => [
           selector,
           typeof listener === 'function'
-            ? (...args: unknown[]) => {
-                setRunningRule(ruleId)
-                return Reflect.apply(listener, undefined, args)
-              }
+            ? (...args: unknown[]) =>
+                runRule(ruleId, () => Reflect.apply(listener, undefined, args))
             : listener,
         ]),
       )
     },
   })
 
-/** Records which rule of a plugin runs, so that a feature it lacks can be blamed on it. */
+/**
+ * Records which rule of a plugin runs and which rules throw. The messages of a run in which a rule
+ * threw are not reliable, because plugins may run several rules in the listeners of one of them.
+ */
 export const trackRules = (configs: Linter.Config[]): Linter.Config[] => {
   const ruleIds = new Set(configs.flatMap(({ rules }) => Object.keys(rules ?? {})))
   // ESLint rejects configs that define a plugin name with different objects.

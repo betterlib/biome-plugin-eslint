@@ -1,4 +1,5 @@
 import { takeUnavailableFeatures } from './shims/unavailable'
+import { takeFailures } from './track-rules'
 
 type RuleFilter = (rule: { ruleId: string }) => boolean
 
@@ -18,9 +19,13 @@ const getRuleId = (error: unknown) =>
 export const skipFailingRules = <Messages>(verify: (ruleFilter: RuleFilter) => Messages) => {
   const failures = new Map<string, unknown>()
   const limitations = new Map<string, Error>()
-  const collectLimitations = () => {
+  // Returns whether any rule threw without stopping ESLint.
+  const collectRules = () => {
+    const thrown = takeFailures()
+    for (const [ruleId, error] of thrown) failures.set(ruleId, error)
     for (const [ruleId, error] of takeUnavailableFeatures()) limitations.set(ruleId, error)
     for (const ruleId of failures.keys()) limitations.delete(ruleId)
+    return thrown.size > 0
   }
   while (true) {
     const requested: string[] = []
@@ -29,15 +34,15 @@ export const skipFailingRules = <Messages>(verify: (ruleFilter: RuleFilter) => M
         requested.push(ruleId)
         return !failures.has(ruleId)
       })
-      collectLimitations()
-      return { failures, limitations, messages }
+      if (!collectRules()) return { failures, limitations, messages }
     } catch (error) {
+      if (collectRules()) continue
       // ESLint names the rule only if a visitor threw. It calls `create()` right after the filter, so
       // otherwise the last requested rule threw, unless that rule was already skipped.
       const ruleId = getRuleId(error) ?? requested.at(-1)
       if (ruleId === undefined || failures.has(ruleId)) throw error
       failures.set(ruleId, error)
-      collectLimitations()
+      limitations.delete(ruleId)
     }
   }
 }

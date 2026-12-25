@@ -167,28 +167,16 @@ describe.concurrent('failing rules', () => {
     ])
 
     expect(diagnostics.sort()).toEqual([
-      [
-        'a.js',
-        'error',
-        '1:1',
-        `Rule "test/first" failed: Error while loading rule 'test/first': in create`,
-      ],
+      ['a.js', 'error', '1:1', `Rule "test/first" failed: in create`],
       ['a.js', 'error', '1:1', 'Rule "test/second" failed: in a visitor'],
       ['a.js', 'error', '1:1', 'Rule "test/third" failed: on exit'],
       ['a.js', 'error', '1:1', 'Unexpected var, use let or const instead. (no-var)'],
       ['a.js', 'warning', '1:9', 'works (test/works)'],
-      [
-        'empty.js',
-        'error',
-        '1:1',
-        `Rule "test/first" failed: Error while loading rule 'test/first': in create`,
-      ],
+      ['empty.js', 'error', '1:1', `Rule "test/first" failed: in create`],
       ['empty.js', 'error', '1:1', 'Rule "test/third" failed: on exit'],
     ])
   })
-})
 
-describe.concurrent('speed', () => {
   it('warns about a rule that catches the error of an unavailable feature', async () => {
     const root = await createProject(
       'caught',
@@ -227,7 +215,9 @@ describe.concurrent('speed', () => {
       ['a.js', 'error', 'a (test/works)'],
     ])
   }, 30_000)
+})
 
+describe.concurrent('speed', () => {
   it('prepares the config once for all files that a thread checks', async () => {
     const root = await createProject(
       'reuse',
