@@ -7,12 +7,13 @@ import { esModules, toSourcePath } from './es-modules'
 import { makeLargeFunctionsLazy } from './lazy-functions'
 import {
   babelInsteadOfHermes,
-  IMPORT_META,
   installedFiles,
+  MODULE_LOCATION,
   missingPackages,
   nodeModules,
   RESOLVE_FUNCTION,
 } from './node-features'
+import { createOmittedRule } from './omit-disabled-rules'
 import { removeTypeChecker } from './remove-type-checker'
 import { getRuntimePath } from './runtime-path'
 
@@ -29,6 +30,8 @@ type BundleOptions = {
   root?: string
   /** Core ESLint rules to include. Other names are ignored. */
   coreRules: string[]
+  /** Plugins that run before those of this package. */
+  plugins?: Plugin[]
 }
 
 // The minified build that esquery resolves to by default overflows Biome's stack while loading.
@@ -55,12 +58,7 @@ const onlyCoreRules = (names: string[]): Plugin => ({
       return { namespace: 'omitted-core-rule', path: 'omitted' }
     })
     onLoad({ filter: /.*/, namespace: 'omitted-core-rule' }, () => ({
-      contents: `
-        const message = "This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild."
-        module.exports = {
-          meta: { schema: false },
-          create: (context) => ({ Program: (node) => context.report({ node, message }) }),
-        }`,
+      contents: `module.exports = ${createOmittedRule()}`,
     }))
   },
 })
@@ -173,7 +171,7 @@ const globals: Plugin = {
         }
 
         // Only the modules of packages declare these variables themselves.
-        for (const name of ${JSON.stringify(Object.values(IMPORT_META))}) globalThis[name] = undefined
+        for (const name of ${JSON.stringify(Object.values(MODULE_LOCATION))}) globalThis[name] = undefined
 
         let urlModule
         const loadUrlModule = () => (urlModule ??= require("whatwg-url"))
@@ -195,9 +193,9 @@ const globals: Plugin = {
 }
 
 // Finding large functions takes about a second. That only pays off for modules like TypeScript, of
-// which a linter runs a small part. A limit of 2 KB made linting slower than 10 KB, for the same memory.
-const LARGE_MODULE = 5_000_000
-const LARGE_FUNCTION = 10_000
+// which a linter runs a small part. A lower limit made linting slower, for the same memory.
+const LARGE_MODULE = 4_000_000
+const LARGE_FUNCTION = 7_000
 
 /**
  * Bundles a module for Biome's JavaScript engine.
@@ -211,13 +209,14 @@ export const bundlePlugin = async ({
   outfile,
   root = '.',
   coreRules,
+  plugins = [],
 }: BundleOptions) => {
   const stdin = { contents, resolveDir }
   const unavailable = new Map<string, Set<string>>()
   const { metafile, outputFiles } = await build({
     bundle: true,
     define: {
-      ...IMPORT_META,
+      ...MODULE_LOCATION,
       ESLINT_ROOT: JSON.stringify(root),
       'process.env.NODE_ENV': '"production"',
       'require.resolve': RESOLVE_FUNCTION,
@@ -226,9 +225,13 @@ export const bundlePlugin = async ({
     format: 'esm',
     inject: ['biome-plugin-eslint:globals'],
     metafile: true,
+    // To keep comments, esbuild writes `({ a: (a) } = b)`, whose inner parentheses are a syntax error
+    // in Biome's JavaScript engine.
+    minifyWhitespace: true,
     outfile,
     platform: 'browser',
     plugins: [
+      ...plugins,
       await esModules(stdin),
       nodeModules((importer, id) => {
         const path = toSourcePath(importer)

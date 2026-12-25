@@ -11,7 +11,14 @@ const eslintPath = createRequire(import.meta.url).resolve('eslint/package.json')
 const fixture = {
   'common.cjs': `
     const path = require('path')
+    let commented
+    ;({
+      // esbuild keeps this comment.
+      commented: /* and this one */ commented,
+    } = { commented: 'value' })
     module.exports = {
+      assignedWithComment: () => commented,
+      ownCommonJsFiles: () => require('own-files/lib/common.cjs'),
       requiredPath: () => path.join('a', '../b'),
       missingPackage: () => require('not-installed'),
       resolvedPackages: () => {
@@ -43,6 +50,15 @@ const fixture = {
     export const names = [basename(file), basename(import.meta.dirname), basename(import.meta.filename)]
     export const text = 'import.meta.url'
     export const loadOther = () => load('./require.js')`,
+  'node_modules/own-files/lib/common.cjs': `
+    const { existsSync } = require('fs')
+    const { basename, join } = require('path')
+    const { fileURLToPath, pathToFileURL } = require('url')
+    const url = pathToFileURL(__filename).href
+    exports.manifest = require('module').createRequire(url)('../package.json').version
+    exports.names = [basename(__dirname), basename(__filename), basename(fileURLToPath(url))]
+    exports.existing = existsSync(join(__dirname, 'index.js'))
+    exports.text = '__filename'`,
   'node_modules/native/package.json': JSON.stringify({
     main: 'main.cjs',
     browser: 'browser.js',
@@ -268,6 +284,12 @@ it('loads the files of a package, and fails for other files', () => {
     nativePackage: { message: 'native is not available in Biome plugins.' },
     otherModule: { message: 'require("./require.js") is not available in Biome plugins.' },
     ownFiles: ['1.2.3', [true, false], ['index.js', 'lib', 'index.js'], 'import.meta.url'],
+    ownCommonJsFiles: {
+      existing: true,
+      manifest: '1.2.3',
+      names: ['lib', 'common.cjs', 'common.cjs'],
+      text: '__filename',
+    },
     otherFile: { message: 'node:fs.readFileSync is not available in Biome plugins.' },
     ownManifest: 'fixture',
     unavailableStack: 'Error: node:fs.existsSync is not available in Biome plugins.',
@@ -291,6 +313,10 @@ it('resolves the packages that the code names, and fails for others', () => {
 
 it('provides JavaScript features that the engine lacks', () => {
   expect(results).toMatchObject({ graphemes: [0, 8], setNotation: ['a', ' b', ' c'] })
+})
+
+it('assigns to variables that have a comment in a pattern', () => {
+  expect(results).toMatchObject({ assignedWithComment: 'value' })
 })
 
 it('leaves the globals package unchanged', () => {
