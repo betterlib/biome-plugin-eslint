@@ -1,16 +1,11 @@
 import { ast, defineRule, registerDiagnostic } from '@biomejs/runtime/plugin'
 import { Linter } from 'eslint/universal'
-import { resolveFromPlugin } from './plugin-directory'
 import { toBiomeSeverity } from './severity'
+import { cwd } from './shims/process'
 import { skipFailingRules } from './skip-failing-rules'
 import { restoreSource } from './source'
 
 type EslintRuleOptions = {
-  /**
-   * Directory that `files` and `ignores` patterns are relative to, given relative to the bundled
-   * plugin file.
-   */
-  root?: string
   /** Rules to turn off, whatever the config says. */
   disabledRules?: string[]
 }
@@ -70,9 +65,9 @@ const createVerify = (linter: Linter, configs: Linter.Config[]) => {
 /** Creates a Biome lint rule that runs ESLint with a flat config. */
 export const createEslintRule = (
   config: Linter.Config | Linter.Config[],
-  { root = '.', disabledRules = [] }: EslintRuleOptions = {},
+  { disabledRules = [] }: EslintRuleOptions = {},
 ) => {
-  const linter = new Linter({ cwd: resolveFromPlugin(root) })
+  const linter = new Linter({ cwd: cwd() })
   const configs = [config].flat()
   const verify = createVerify(
     linter,

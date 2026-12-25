@@ -13,7 +13,7 @@ export default defineConfig([
     ...shared,
     entry: {
       runtime: 'src/runtime.ts',
-      'shims/globals': 'src/shims/globals.ts',
+      'shims/*': 'src/shims/*.ts',
     },
     // Biome provides this module when it loads the plugin
     deps: { neverBundle: ['@biomejs/runtime/plugin'] },

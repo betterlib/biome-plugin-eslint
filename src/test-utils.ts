@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { bundlePlugin } from './bundle'
+import { getRuntimePath } from './runtime-path'
 
 type BiomeDiagnostic = {
   severity: string
@@ -20,6 +22,28 @@ export const writeFiles = async (directory: string, files: Record<string, string
     await mkdir(dirname(join(directory, path)), { recursive: true })
     await writeFile(join(directory, path), contents)
   }
+}
+
+/** Creates a project in `root` with `files` in `src` and a plugin bundled from `contents`. */
+export const createPluginProject = async (
+  root: string,
+  contents: string,
+  files: Record<string, string>,
+) => {
+  await writeFiles(root, {
+    'biome.json': JSON.stringify({ root: true, plugins: ['./plugin.js'] }),
+    'package.json': JSON.stringify({ type: 'module' }),
+    ...Object.fromEntries(
+      Object.entries(files).map(([path, contents]) => [`src/${path}`, contents]),
+    ),
+  })
+  await bundlePlugin({
+    contents: `import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}\n${contents}`,
+    coreRules: ['no-var'],
+    outfile: join(root, 'plugin.js'),
+    resolveDir: root,
+  })
+  return root
 }
 
 /** Runs only the plugins of the Biome config in `root` on its `src` directory. */

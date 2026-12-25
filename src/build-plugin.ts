@@ -3,8 +3,9 @@ import { dirname, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Linter } from 'eslint'
 import { findBiomeEquivalents } from './biome-equivalents'
-import { bundlePlugin, getRuntimePath } from './bundle'
+import { bundlePlugin } from './bundle'
 import { classifyRules, listEnabledRules } from './classify-rules'
+import { getRuntimePath } from './runtime-path'
 
 export type BuildPluginOptions = {
   /** Path of the ESLint flat config. Defaults to `eslint.config.*` in the current directory. */
@@ -52,19 +53,17 @@ export const buildPlugin = async ({
     eslintConfig,
     keepBiomeRules ? new Map() : await findBiomeEquivalents(listEnabledRules(eslintConfig)),
   )
-  const options = {
-    root: relative(outputDirectory, dirname(configPath)) || '.',
-    disabledRules: [...Object.keys(classified.biomeRules), ...classified.typeAwareRules],
-  }
+  const disabledRules = [...Object.keys(classified.biomeRules), ...classified.typeAwareRules]
 
   const nodeModules = await bundlePlugin({
     contents: `
       import config from ${JSON.stringify(configPath)}
       import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}
-      export const eslint = createEslintRule(config, ${JSON.stringify(options)})`,
+      export const eslint = createEslintRule(config, ${JSON.stringify({ disabledRules })})`,
     coreRules: classified.rules,
     outfile: resolve(outfile),
     resolveDir: dirname(configPath),
+    root: relative(outputDirectory, dirname(configPath)) || '.',
   })
 
   return { ...classified, nodeModules, outfile }

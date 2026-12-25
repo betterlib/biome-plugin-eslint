@@ -1,0 +1,175 @@
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { createPluginProject, lintWithBiome, writeFiles } from './test-utils'
+
+const eslintPath = createRequire(import.meta.url).resolve('eslint/package.json')
+
+const fixture = {
+  'common.cjs': `
+    const path = require('path')
+    module.exports = {
+      requiredPath: () => path.join('a', '../b'),
+      missingPackage: () => require('not-installed'),
+    }`,
+  'data.json': JSON.stringify({ from: 'data.json' }),
+  'index.js': `
+    import assert from 'node:assert'
+    import strictAssert from 'node:assert/strict'
+    import { existsSync, readFileSync } from 'node:fs'
+    import { createRequire } from 'node:module'
+    import { homedir } from 'node:os'
+    import path, { join } from 'node:path'
+    import * as pathNamespace from 'path'
+    import process, { cwd } from 'node:process'
+    import { isDeepStrictEqual } from 'node:util'
+    import { isRegExp } from 'node:util/types'
+    import { ESLint, Linter } from 'eslint'
+    import { builtinRules } from 'eslint/use-at-your-own-risk'
+    import common from './common.cjs'
+
+    const load = createRequire(import.meta.url)
+    class CustomESLint extends ESLint {}
+
+    export default {
+      ...common,
+      defaultPath: () => path.join('a', '../b'),
+      namedPath: () => join('a', '../b'),
+      namespacePath: () => pathNamespace.join('a', '../b'),
+      workingDirectories: () => [cwd(), process.cwd(), globalThis.process.cwd()],
+      looksLikeNode: () => [typeof process.nextTick, typeof process.versions.node],
+      assertPasses: () => [assert(1), assert.equal(1, '1'), strictAssert.equal(1, 1)].length,
+      assertFails: () => assert(false, 'custom message'),
+      looseAssertFails: () => assert.equal(1, 2),
+      strictAssertFails: () => strictAssert.equal(1, '1'),
+      createdRequire: () => load('./data.json'),
+      typescript: () => load('typescript'),
+      ownManifest: () => JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')).name,
+      otherFile: () => readFileSync('biome.json', 'utf8'),
+      unavailableFunction: () => existsSync('biome.json'),
+      homeDirectory: () => typeof homedir(),
+      deepEqual: () => [isDeepStrictEqual({ a: [1] }, { a: [1] }), isDeepStrictEqual({ a: 1 }, { a: '1' })],
+      regexpCheck: () => [isRegExp(/a/), isRegExp('a')],
+      setNotation: () => 'a, b; c'.split(/[,;]/v),
+      graphemes: () => Array.from(new Intl.Segmenter().segment('\u{1F468}‍\u{1F469}‍\u{1F467}é'), ({ index }) => index),
+      eslintClass: () => new CustomESLint(),
+      eslintVersion: () => ESLint.version === Linter.version,
+      omittedCoreRule: () => builtinRules.get('eqeqeq').meta.type,
+      coreRuleCount: () => builtinRules.size > 200 && [...builtinRules.keys()].includes('eqeqeq'),
+    }`,
+  'package.json': JSON.stringify({ name: 'fixture', type: 'module', main: 'index.js' }),
+}
+
+let directory: string
+let results: Record<string, unknown>
+
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'biome-plugin-eslint-'))
+  await writeFiles(join(directory, 'node_modules'), {
+    ...Object.fromEntries(
+      Object.entries(fixture).map(([path, contents]) => [`fixture/${path}`, contents]),
+    ),
+    // The fixture must find ESLint, like a plugin that is installed next to it.
+    'eslint/package.json': JSON.stringify({
+      name: 'eslint',
+      exports: { './universal': './universal.cjs', './use-at-your-own-risk': './unsupported.cjs' },
+    }),
+    'eslint/universal.cjs': `module.exports = require(${JSON.stringify(join(eslintPath, '../lib/universal.js'))})`,
+    'eslint/unsupported.cjs': `module.exports = require(${JSON.stringify(join(eslintPath, '../lib/unsupported-api.js'))})`,
+  })
+  await createPluginProject(
+    directory,
+    `
+    import features from 'fixture'
+    const run = (feature) => {
+      try {
+        return feature()
+      } catch ({ code, message }) {
+        return { code, message }
+      }
+    }
+    const report = {
+      create: (context) => ({
+        Program: (node) => {
+          for (const [name, feature] of Object.entries(features)) {
+            const data = { text: encodeURIComponent(JSON.stringify([name, run(feature)])) }
+            context.report({ node, message: '{{text}}', data })
+          }
+        },
+      }),
+    }
+    export const eslint = createEslintRule({
+      plugins: { test: { rules: { report } } },
+      rules: { 'test/report': 'error' },
+    })`,
+    { 'a.js': 'a\n' },
+  )
+  results = Object.fromEntries(
+    (await lintWithBiome(directory)).map(({ message }) =>
+      JSON.parse(decodeURIComponent(message.replace(' (test/report)', ''))),
+    ),
+  )
+})
+
+afterAll(() => rm(directory, { force: true, maxRetries: 5, recursive: true }))
+
+it('provides node:path for every kind of import', () => {
+  expect(results).toMatchObject({
+    defaultPath: 'b',
+    namedPath: 'b',
+    namespacePath: 'b',
+    requiredPath: 'b',
+  })
+})
+
+it('provides the working directory without looking like Node.js', async () => {
+  const directories = results.workingDirectories as string[]
+
+  expect(await Promise.all(directories.map((path) => realpath(path)))).toEqual(
+    Array(3).fill(await realpath(directory)),
+  )
+  expect(results.looksLikeNode).toEqual(['undefined', 'undefined'])
+})
+
+it('provides node:assert, node:os and node:util functions', () => {
+  expect(results).toMatchObject({
+    assertFails: { message: 'custom message' },
+    assertPasses: 3,
+    deepEqual: [true, false],
+    homeDirectory: 'string',
+    looseAssertFails: { message: '1 == 2' },
+    regexpCheck: [true, false],
+    strictAssertFails: { message: '1 === 1' },
+  })
+})
+
+it('loads the files of a package, and fails for other files', () => {
+  expect(results).toMatchObject({
+    createdRequire: { from: 'data.json' },
+    otherFile: { message: 'node:fs.readFileSync is not available in Biome plugins.' },
+    ownManifest: 'fixture',
+    unavailableFunction: { message: 'node:fs.existsSync is not available in Biome plugins.' },
+  })
+})
+
+it('fails like Node.js when a package is not installed', () => {
+  expect(results).toMatchObject({
+    missingPackage: { code: 'MODULE_NOT_FOUND', message: "Cannot find module 'not-installed'" },
+    typescript: { code: 'MODULE_NOT_FOUND' },
+  })
+})
+
+it('provides JavaScript features that the engine lacks', () => {
+  expect(results).toMatchObject({ graphemes: [0, 8], setNotation: ['a', ' b', ' c'] })
+})
+
+it('provides ESLint classes to extend and core rules that the config does not use', () => {
+  expect(results).toMatchObject({
+    coreRuleCount: true,
+    eslintClass: { message: 'ESLint is not available in Biome plugins.' },
+    eslintVersion: true,
+    omittedCoreRule: 'suggestion',
+  })
+})

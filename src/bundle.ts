@@ -1,8 +1,9 @@
-import { builtinModules, createRequire } from 'node:module'
-import { basename, extname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
+import { installedFiles, missingPackages, nodeModules } from './node-features'
+import { getRuntimePath } from './runtime-path'
 
 type BundleOptions = {
   /** Source of the module that exports the Biome rules. */
@@ -10,15 +11,14 @@ type BundleOptions = {
   /** Directory that relative imports in `contents` are resolved from. */
   resolveDir: string
   outfile: string
+  /**
+   * Directory that `files` and `ignores` patterns are relative to, given relative to the directory of
+   * `outfile`. It is also the working directory inside Biome.
+   */
+  root?: string
   /** Core ESLint rules to include. Other names are ignored. */
   coreRules: string[]
 }
-
-const require = createRequire(import.meta.url)
-
-/** Path of a sibling module that runs inside Biome, as `.ts` in the source and `.mjs` in the build. */
-export const getRuntimePath = (name: string) =>
-  fileURLToPath(new URL(`./${name}${extname(import.meta.url)}`, import.meta.url))
 
 // The minified build that esquery resolves to by default overflows Biome's stack while loading.
 const unminifiedEsquery: Plugin = {
@@ -36,96 +36,121 @@ const unminifiedEsquery: Plugin = {
 // because ESLint reports `eslint-disable` comments for unknown rules.
 const onlyCoreRules = (names: string[]): Plugin => ({
   name: 'only-core-rules',
+  setup: ({ onLoad, onResolve }) => {
+    onResolve({ filter: /^\.\/[^/]+$/ }, ({ importer, path }) => {
+      const name = path.slice(2)
+      const isRuleList = /[\\/]eslint[\\/]lib[\\/]rules[\\/]index\.js$/.test(importer)
+      if (!isRuleList || !builtinRules.has(name) || names.includes(name)) return undefined
+      return { namespace: 'omitted-core-rule', path: 'omitted' }
+    })
+    onLoad({ filter: /.*/, namespace: 'omitted-core-rule' }, () => ({
+      contents: `
+        const message = "This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild."
+        module.exports = {
+          meta: { schema: false },
+          create: (context) => ({ Program: (node) => context.report({ node, message }) }),
+        }`,
+    }))
+  },
+})
+
+// Plugins read core rules from this module to extend them, so it needs all of them. The original
+// also loads ESLint's CLI, which needs Node.js.
+const coreRulesForPlugins: Plugin = {
+  name: 'core-rules-for-plugins',
   setup: ({ onLoad }) => {
-    onLoad({ filter: /[\\/]eslint[\\/]lib[\\/]rules[\\/][^\\/]+\.js$/ }, ({ path }) => {
-      const name = basename(path, '.js')
-      if (!builtinRules.has(name) || names.includes(name)) return undefined
+    onLoad({ filter: /[\\/]eslint[\\/]lib[\\/]unsupported-api\.js$/ }, ({ path }) => {
+      const names = [...builtinRules.keys()]
+      if (!names.every((name) => existsSync(join(dirname(path), 'rules', `${name}.js`)))) {
+        return undefined
+      }
+      const loaders = names.map(
+        (name) => `${JSON.stringify(name)}: () => require("./rules/${name}")`,
+      )
       return {
         contents: `
-          const message = "This rule is not in the Biome plugin. Enable it in the ESLint config and rebuild."
-          module.exports = {
-            meta: { schema: false },
-            create: (context) => ({ Program: (node) => context.report({ node, message }) }),
-          }`,
+          const loaders = { ${loaders.join(', ')} }
+          class LazyRules extends Map {
+            get(name) { return super.get(name)?.() }
+            *entries() { for (const name of this.keys()) yield [name, this.get(name)] }
+            *values() { for (const name of this.keys()) yield this.get(name) }
+            [Symbol.iterator]() { return this.entries() }
+            forEach(callback) { for (const [name, rule] of this) callback(rule, name, this) }
+          }
+          const builtinRules = new LazyRules()
+          for (const name of Object.keys(loaders)) builtinRules.set(name, loaders[name])
+          module.exports = { builtinRules }`,
+        resolveDir: dirname(path),
       }
     })
   },
-})
-
-// pathe needs nothing from Node.js and accepts the paths of every platform.
-const portablePath: Plugin = {
-  name: 'portable-path',
-  setup: ({ onResolve }) => {
-    onResolve({ filter: /^(node:)?path(\/(posix|win32))?$/ }, () => ({
-      path: require.resolve('pathe'),
-    }))
-  },
 }
 
-const createNodeModuleStub = (id: string) => {
-  const functionNames = Object.entries(Object.getOwnPropertyDescriptors(require(id)))
-    .filter(([, { value }]) => typeof value === 'function')
-    .map(([name]) => name)
-  return `
-    const unavailable = (name) => function () {
-      throw new Error(name + " is not available in Biome plugins.")
-    }
-    module.exports = unavailable(${JSON.stringify(id)})
-    for (const name of ${JSON.stringify(functionNames)}) {
-      Object.defineProperty(module.exports, name, {
-        enumerable: true,
-        value: unavailable(${JSON.stringify(`${id}.`)} + name),
-      })
-    }`
-}
-
-const getPackageName = (path: string) =>
-  /.*[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/.exec(path)?.[1].replace('\\', '/') ?? path
-
-const nodeModuleStubs = (onImport: (importer: string, id: string) => void): Plugin => ({
-  name: 'node-module-stubs',
-  setup: ({ onLoad, onResolve }) => {
-    const names = builtinModules
-      .filter((id) => !id.startsWith('_'))
-      .map((id) => id.replace(/^node:/, ''))
-      .join('|')
-    onResolve({ filter: new RegExp(`^(node:)?(${names})$`) }, ({ importer, path }) => {
-      const id = `node:${path.replace(/^node:/, '')}`
-      onImport(importer, id)
-      return { namespace: 'node-module-stub', path: id }
+// Packages that import ESLint itself would otherwise bring in its CLI, which needs Node.js. Some
+// extend its classes when they load, so the classes exist but cannot be created.
+const universalEslint: Plugin = {
+  name: 'universal-eslint',
+  setup: ({ onLoad, onResolve, resolve }) => {
+    onResolve({ filter: /^eslint$/ }, async ({ importer, kind, resolveDir }) => {
+      const result = await resolve('eslint/universal', { importer, kind, resolveDir })
+      return result.errors.length > 0 ? result : { namespace: 'eslint', path: result.path }
     })
-    onLoad({ filter: /.*/, namespace: 'node-module-stub' }, ({ path }) => ({
-      contents: createNodeModuleStub(path),
+    onLoad({ filter: /.*/, namespace: 'eslint' }, ({ path }) => ({
+      contents: `
+        const { Linter } = require(${JSON.stringify(path)})
+        const unavailableClass = (name) => class {
+          static version = Linter.version
+          constructor() { throw new Error(name + " is not available in Biome plugins.") }
+        }
+        module.exports = {
+          ESLint: unavailableClass("ESLint"),
+          Linter,
+          RuleTester: unavailableClass("RuleTester"),
+        }`,
+      resolveDir: dirname(path),
     }))
   },
-})
+}
 
 /**
  * Bundles a module for Biome's JavaScript engine.
  *
- * Returns the Node.js modules that each bundled package imports. They are replaced with stubs that
- * throw when called.
+ * Returns the Node.js modules that each bundled package imports and that mostly do not work. Their
+ * functions throw when called.
  */
-export const bundlePlugin = async ({ contents, resolveDir, outfile, coreRules }: BundleOptions) => {
-  const nodeModules = new Map<string, Set<string>>()
+export const bundlePlugin = async ({
+  contents,
+  resolveDir,
+  outfile,
+  root = '.',
+  coreRules,
+}: BundleOptions) => {
+  const unavailable = new Map<string, Set<string>>()
   await build({
     bundle: true,
-    define: { 'process.env.NODE_ENV': '"production"', 'process.env.TIMING': 'undefined' },
+    define: {
+      ESLINT_ROOT: JSON.stringify(root),
+      'process.env.NODE_ENV': '"production"',
+    },
     external: ['@biomejs/runtime/plugin'],
     format: 'esm',
     inject: [getRuntimePath('shims/globals')],
     outfile,
     platform: 'browser',
     plugins: [
-      portablePath,
-      unminifiedEsquery,
-      onlyCoreRules(coreRules),
-      nodeModuleStubs((importer, id) => {
-        const name = getPackageName(importer)
-        nodeModules.set(name, (nodeModules.get(name) ?? new Set()).add(id))
+      nodeModules((importer, id) => {
+        unavailable.set(importer, (unavailable.get(importer) ?? new Set()).add(id))
       }),
+      unminifiedEsquery,
+      universalEslint,
+      missingPackages,
+      onlyCoreRules(coreRules),
+      coreRulesForPlugins,
+      installedFiles,
     ],
     stdin: { contents, resolveDir },
+    // Makes regular expression literals with the `v` flag use the patched `RegExp`.
+    supported: { 'regexp-set-notation': false },
   })
-  return Object.fromEntries([...nodeModules].map(([name, ids]) => [name, [...ids].sort()]))
+  return Object.fromEntries([...unavailable].map(([name, ids]) => [name, [...ids].sort()]))
 }

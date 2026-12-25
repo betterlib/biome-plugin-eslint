@@ -1,3 +1,7 @@
+import { Segmenter } from 'unicode-segmenter/intl-adapter'
+import process from './process'
+import { PatchedRegExp } from './regexp'
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value instanceof Object && Object.getPrototypeOf(value) === Object.prototype
 
@@ -16,6 +20,18 @@ const escapeCharacter = (character: string) => {
 
 const ignore = () => {}
 
+const unavailable = (name: string) => () => {
+  throw new Error(`${name} is not available in Biome plugins.`)
+}
+
+// Packages create instances when they load, so only the methods throw.
+const unavailableClass = (name: string, method: string) =>
+  class {
+    constructor() {
+      Object.assign(this, { [method]: unavailable(`${name}.${method}`) })
+    }
+  }
+
 const defineMissing = (target: object, shims: Record<string, unknown>) => {
   for (const [name, value] of Object.entries(shims)) {
     if (!(name in target)) {
@@ -26,14 +42,26 @@ const defineMissing = (target: object, shims: Record<string, unknown>) => {
 
 // Biome's JavaScript engine lacks these features, which ESLint and its dependencies expect.
 defineMissing(globalThis, {
+  Intl: {
+    ListFormat: unavailableClass('Intl.ListFormat', 'format'),
+    Segmenter,
+  },
+  TextDecoder: unavailableClass('TextDecoder', 'decode'),
+  TextEncoder: unavailableClass('TextEncoder', 'encode'),
   // ESLint only needs `instanceof URL`.
   URL: class {
     constructor() {
       throw new Error('URL is not available in Biome plugins.')
     }
   },
+  clearInterval: ignore,
+  clearTimeout: ignore,
   console: { debug: ignore, error: ignore, info: ignore, log: ignore, warn: ignore },
   escape: (text: string) => String(text).replace(/[^\w@*+\-./]/g, escapeCharacter),
+  process,
+  // Some packages keep a reference to the timers when they load.
+  setInterval: unavailable('setInterval'),
+  setTimeout: unavailable('setTimeout'),
   // ESLint only clones rule options.
   structuredClone: cloneValue,
   unescape: (text: string) =>
@@ -41,6 +69,8 @@ defineMissing(globalThis, {
       String.fromCharCode(Number.parseInt(unicode ?? byte, 16)),
     ),
 })
+
+globalThis.RegExp = PatchedRegExp
 
 defineMissing(Error, { captureStackTrace: ignore })
 
