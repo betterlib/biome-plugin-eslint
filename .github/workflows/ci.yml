@@ -35,8 +35,12 @@ jobs:
           PACKAGE_MANAGER: ${{ steps.install.outputs.manager }}
         run: '"$PACKAGE_MANAGER" run test:scripts'
 
-  windows:
-    runs-on: windows-latest
+  other-systems:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,6 +49,7 @@ jobs:
         with:
           node-version: 24
       - run: npm run test
+      - run: npm run test:scripts
       - run: npm run build
 
   # The oldest versions that `peerDependencies` allows. The lockfile covers the newest ones.

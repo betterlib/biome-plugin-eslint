@@ -2,27 +2,41 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { text } from 'node:stream/consumers'
 import { setTimeout as sleep } from 'node:timers/promises'
+import pidusage from 'pidusage'
 import { lintArguments, parseDiagnostics } from '../../src/lint-with-biome.ts'
 
 const TIMEOUT = 15 * 60_000
 
-const binary = process.platform === 'win32' ? 'biome.exe' : 'biome'
-// The `biome` command of the npm package is a wrapper, which would survive as a separate process
-// when stopped and hide the memory that Biome uses.
-const biomePath = createRequire(
-  createRequire(import.meta.url).resolve('@biomejs/biome/bin/biome'),
-).resolve(`@biomejs/cli-${process.platform}-${process.arch}/${binary}`)
+/**
+ * Finds the executable of Biome in the package that npm installed for this system.
+ *
+ * The `biome` command of the npm package is a wrapper, which would survive as a separate process
+ * when stopped and hide the memory that Biome uses.
+ */
+const findBiome = () => {
+  const manifestPath = createRequire(import.meta.url).resolve('@biomejs/biome/package.json')
+  const require = createRequire(manifestPath)
+  for (const name of Object.keys(require(manifestPath).optionalDependencies)) {
+    for (const file of ['biome', 'biome.exe']) {
+      try {
+        return require.resolve(`${name}/${file}`)
+      } catch {}
+    }
+  }
+  throw new Error('Biome is not installed for this system.')
+}
+
+const isRunning = ({ exitCode, signalCode }) => exitCode === null && signalCode === null
 
 const watchPeakMemory = async (biome) => {
-  if (process.platform === 'win32') {
-    const script = `$p = Get-Process -Id ${biome.pid}; while ($p -and -not $p.HasExited) { $p.PeakPagedMemorySize64; Start-Sleep -Milliseconds 250; $p.Refresh() }`
-    const watcher = spawn('powershell.exe', ['-NoProfile', '-Command', script])
-    return Math.max(0, ...(await text(watcher.stdout)).split(/\s+/).map(Number))
-  }
   let peak = 0
-  while (biome.exitCode === null && biome.signalCode === null) {
-    const resident = await text(spawn('ps', ['-o', 'rss=', '-p', String(biome.pid)]).stdout)
-    peak = Math.max(peak, Number(resident) * 1024)
+  while (isRunning(biome)) {
+    try {
+      peak = Math.max(peak, (await pidusage(biome.pid)).memory)
+    } catch (error) {
+      // Biome may exit while its memory is read.
+      if (isRunning(biome)) throw error
+    }
     await sleep(250)
   }
   return peak
@@ -31,7 +45,7 @@ const watchPeakMemory = async (biome) => {
 /** Runs the plugins in `root` and measures the time and the memory that Biome needs. */
 export const runBiome = async (root, threads) => {
   const start = performance.now()
-  const biome = spawn(biomePath, lintArguments, {
+  const biome = spawn(findBiome(), lintArguments, {
     cwd: root,
     env: { ...process.env, RAYON_NUM_THREADS: String(threads) },
     timeout: TIMEOUT,
