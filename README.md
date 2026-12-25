@@ -79,6 +79,7 @@ With a small plugin on a PC with 12 CPUs, 4 threads used 0.4 GB instead of 1.1 G
 - Fixes are not applied.
 - Linting is several times slower than running ESLint in Node.js, because Biome's JavaScript engine has no JIT compiler. Leaving rules to Biome shortens the run.
 - Rules that need Node.js do not work, for example when they read files of your project with `node:fs`. Most fail with an error, but a rule that ignores the error may report nothing. The command lists the packages that import such modules. `node:path`, `node:process` and parts of `node:assert`, `node:os` and `node:util` work.
+- Rules that sort text use the English order, whatever the language of your system. A rule fails if it asks for the order of a language that sorts differently, such as Swedish.
 - The other rules still run when one fails, but ESLint checks the file again for each rule that fails.
 - Editors keep using the old plugin after a rebuild, or mix diagnostics of the old and the new one, because Biome does not watch plugin files. Save `biome.json` again, even without a change, or restart Biome (**Biome: Restart** in VS Code).
 - Files with very deep nesting, such as 20 nested callbacks, fail with an error because Biome's JavaScript engine limits recursion.
@@ -106,3 +107,5 @@ Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
 ## License
 
 Licensed under either of [MIT](./LICENSE-MIT) or [Apache-2.0](./LICENSE-APACHE) at your option.
+
+The package also contains [third-party code and data](./LICENSE-THIRD-PARTY).

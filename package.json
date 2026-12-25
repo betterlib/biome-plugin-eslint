@@ -32,7 +32,8 @@
   "files": [
     "dist",
     "LICENSE-APACHE",
-    "LICENSE-MIT"
+    "LICENSE-MIT",
+    "LICENSE-THIRD-PARTY"
   ],
   "engines": {
     "node": "^18.18.0 || ^20.9.0 || ^22.0.0 || >=24.0.0"
@@ -76,6 +77,7 @@
     "tsdown": "^0.23.12",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
+    "unicode-collation": "1.0.0",
     "vitest": "^5.1.2"
   }
 }
