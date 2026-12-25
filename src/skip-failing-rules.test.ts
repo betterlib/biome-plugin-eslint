@@ -1,6 +1,7 @@
-import { Linter, type Rule } from 'eslint'
+import { type ESLint, Linter, type Rule } from 'eslint'
 import { expect, it, vi } from 'vitest'
 import { skipFailingRules } from './skip-failing-rules'
+import { trackRules } from './track-rules'
 
 const fail = () => {
   throw new Error('failed')
@@ -56,6 +57,47 @@ it('skips every rule that throws, wherever it throws', () => {
   ])
   expect(messages.map(({ ruleId }) => ruleId)).toEqual(['test/works'])
   expect(verify).toHaveBeenCalledTimes(5)
+})
+
+it('finds all failing plugin rules in one run, also next to a failing rule of ESLint', () => {
+  const linter = new Linter()
+  const core: ESLint.Plugin = { rules: { stops: { create: () => ({ 'Program:exit': fail }) } } }
+  const tracked = trackRules([
+    {
+      plugins: {
+        test: {
+          rules: {
+            create: { create: fail },
+            visitor: { create: () => ({ Identifier: fail }) },
+            works,
+            last: { create: () => ({ 'Program:exit': fail }) },
+          },
+        },
+      },
+      rules: {
+        'test/create': 'error',
+        'test/visitor': 'error',
+        'test/works': 'error',
+        'test/last': 'error',
+      },
+    },
+  ])
+  // The rules of ESLint itself are not tracked.
+  const config = [...tracked, { plugins: { core }, rules: { 'core/stops': 'error' as const } }]
+  const verify = vi.fn((ruleFilter: (rule: { ruleId: string }) => boolean) =>
+    linter.verify('a', config, { filename: 'a.js', ruleFilter } as Linter.LintOptions),
+  )
+
+  const { failures, messages } = skipFailingRules(verify)
+
+  expect([...failures.keys()].sort()).toEqual([
+    'core/stops',
+    'test/create',
+    'test/last',
+    'test/visitor',
+  ])
+  expect(messages.map(({ ruleId }) => ruleId)).toEqual(['test/works'])
+  expect(verify).toHaveBeenCalledTimes(3)
 })
 
 it('gives up on an error that no rule caused', () => {

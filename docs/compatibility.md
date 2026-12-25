@@ -49,7 +49,7 @@ Each plugin ran all its rules at once, which is more than a usual config. The me
 | Plugin | ESLint | Threads | Memory in Biome | Time in Biome | Time in Node.js |
 | --- | --- | --- | --- | --- | --- |
 | `eslint-plugin-unicorn` | 10.17.0 | 4 | 1.7 GB | 44 s | 3 s |
-| `eslint-plugin-sonarjs` | 10.17.0 | 2 | 1.9 GB | 221 s | 3 s |
+| `eslint-plugin-sonarjs` | 10.17.0 | 2 | 1.8 GB | 89 s | 5 s |
 | `eslint-plugin-regexp` | 10.17.0 | 4 | 0.7 GB | 8 s | 1 s |
 | `eslint-plugin-promise` | 10.17.0 | 4 | 0.4 GB | 5 s | 1 s |
 | `@stylistic/eslint-plugin` | 10.17.0 | 4 | 0.7 GB | 12 s | 2 s |
