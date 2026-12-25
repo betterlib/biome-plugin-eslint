@@ -1,5 +1,6 @@
 import { ast, defineRule, registerDiagnostic } from '@biomejs/runtime/plugin'
 import { Linter } from 'eslint/universal'
+import { normalize } from 'pathe'
 import { toBiomeSeverity } from './severity'
 import { cwd } from './shims/process'
 import { skipFailingRules } from './skip-failing-rules'
@@ -77,7 +78,8 @@ export const createEslintRule = (
     query: ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE'),
     run: (rootNode, { filePath }) => {
       const source = restoreSource(rootNode)
-      const { failures, messages } = verify(source.text, filePath)
+      // `node:path` and `process.cwd()` use slashes here, so rules expect them in the file name too.
+      const { failures, messages } = verify(source.text, normalize(filePath))
       for (const [ruleId, error] of failures) {
         const reason = error instanceof Error ? error.message : error
         const text = `Rule "${ruleId}" failed: ${reason}`
