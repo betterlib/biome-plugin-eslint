@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
+import { esModules, toSourcePath } from './es-modules'
 import { installedFiles, missingPackages, nodeModules } from './node-features'
 import { getRuntimePath } from './runtime-path'
 
@@ -126,6 +127,7 @@ export const bundlePlugin = async ({
   root = '.',
   coreRules,
 }: BundleOptions) => {
+  const stdin = { contents, resolveDir }
   const unavailable = new Map<string, Set<string>>()
   await build({
     bundle: true,
@@ -139,8 +141,10 @@ export const bundlePlugin = async ({
     outfile,
     platform: 'browser',
     plugins: [
+      await esModules(stdin),
       nodeModules((importer, id) => {
-        unavailable.set(importer, (unavailable.get(importer) ?? new Set()).add(id))
+        const path = toSourcePath(importer)
+        unavailable.set(path, (unavailable.get(path) ?? new Set()).add(id))
       }),
       unminifiedEsquery,
       universalEslint,
@@ -149,7 +153,7 @@ export const bundlePlugin = async ({
       coreRulesForPlugins,
       installedFiles,
     ],
-    stdin: { contents, resolveDir },
+    stdin,
     // Makes regular expression literals with the `v` flag use the patched `RegExp`.
     supported: { 'regexp-set-notation': false },
   })
