@@ -37,7 +37,7 @@ The command lists the rules it leaves out:
 
 - Fixes are not applied.
 - Linting is several times slower than running ESLint in Node.js, because Biome's JavaScript engine has no JIT compiler. Leaving rules to Biome shortens the run.
-- Rules that call Node.js modules, such as `node:fs`, fail with an error.
+- Rules that call Node.js modules, such as `node:fs`, fail with an error. The other rules still run, but ESLint checks the file again for each rule that fails.
 - Files with very deep nesting, such as 20 nested callbacks, fail with an error because Biome's JavaScript engine limits recursion.
 
 ## Requirements

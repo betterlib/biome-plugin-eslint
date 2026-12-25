@@ -2,6 +2,7 @@ import { ast, defineRule, registerDiagnostic } from '@biomejs/runtime/plugin'
 import { Linter } from 'eslint/universal'
 import { resolveFromPlugin } from './plugin-directory'
 import { toBiomeSeverity } from './severity'
+import { skipFailingRules } from './skip-failing-rules'
 import { restoreSource } from './source'
 
 type EslintRuleOptions = {
@@ -42,7 +43,7 @@ type ConfigArrayLinter = {
 }
 
 /**
- * Returns `linter.verify()` for a fixed config.
+ * Returns `linter.verify()` for a fixed config, without the rules that fail.
  *
  * ESLint merges and validates a plain config again on every call, but uses a config array that it
  * has already prepared as is. This keeps the one from the first call. If ESLint renames the method
@@ -58,7 +59,12 @@ const createVerify = (linter: Linter, configs: Linter.Config[]) => {
       return verifyWithConfigArray.call(linter, text, configArray, ...rest)
     }
   }
-  return (text: string, filename: string) => linter.verify(text, activeConfigs, { filename })
+  return (text: string, filename: string) =>
+    skipFailingRules((ruleFilter) => {
+      // `ruleFilter` is missing from ESLint's types for `verify()`.
+      const options = { filename, ruleFilter }
+      return linter.verify(text, activeConfigs, options)
+    })
 }
 
 /** Creates a Biome lint rule that runs ESLint with a flat config. */
@@ -76,7 +82,13 @@ export const createEslintRule = (
     query: ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE'),
     run: (rootNode, { filePath }) => {
       const source = restoreSource(rootNode)
-      for (const message of verify(source.text, filePath)) {
+      const { failures, messages } = verify(source.text, filePath)
+      for (const [ruleId, error] of failures) {
+        const reason = error instanceof Error ? error.message : error
+        const text = `Rule "${ruleId}" failed: ${reason}`
+        registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'error', text)
+      }
+      for (const message of messages) {
         if (isUnmatchedFile(message)) continue
         const text = message.ruleId ? `${message.message} (${message.ruleId})` : message.message
         registerDiagnostic(source.elementAt(message), toBiomeSeverity(message.severity), text)
