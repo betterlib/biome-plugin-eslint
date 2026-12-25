@@ -6,8 +6,8 @@ import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { esModules, toSourcePath } from './es-modules'
 import {
   babelInsteadOfHermes,
-  IMPORT_META,
   installedFiles,
+  MODULE_LOCATION,
   missingPackages,
   nodeModules,
   RESOLVE_FUNCTION,
@@ -170,7 +170,7 @@ const globals: Plugin = {
         }
 
         // Only the modules of packages declare these variables themselves.
-        for (const name of ${JSON.stringify(Object.values(IMPORT_META))}) globalThis[name] = undefined
+        for (const name of ${JSON.stringify(Object.values(MODULE_LOCATION))}) globalThis[name] = undefined
 
         let urlModule
         const loadUrlModule = () => (urlModule ??= require("whatwg-url"))
@@ -210,7 +210,7 @@ export const bundlePlugin = async ({
   const { outputFiles } = await build({
     bundle: true,
     define: {
-      ...IMPORT_META,
+      ...MODULE_LOCATION,
       ESLINT_ROOT: JSON.stringify(root),
       'process.env.NODE_ENV': '"production"',
       'require.resolve': RESOLVE_FUNCTION,
@@ -218,6 +218,9 @@ export const bundlePlugin = async ({
     external: ['@biomejs/runtime/plugin'],
     format: 'esm',
     inject: ['biome-plugin-eslint:globals'],
+    // To keep comments, esbuild writes `({ a: (a) } = b)`, whose inner parentheses are a syntax error
+    // in Biome's JavaScript engine.
+    minifyWhitespace: true,
     outfile,
     platform: 'browser',
     plugins: [

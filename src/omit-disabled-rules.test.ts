@@ -106,7 +106,7 @@ it.each(Object.entries(formats))(
     const diagnostics = await lintWithBiome(root)
 
     // The enabled rule needs `base` and a function next to `utility`.
-    expect(new Set(bundle.match(/from-\w+/g))).toEqual(new Set(['from-base', 'from-utility']))
+    expect(new Set(bundle.match(/"from-\w+"/g))).toEqual(new Set(['"from-base"', '"from-utility"']))
     expect(diagnostics.map(({ message, path }) => [path, message]).sort()).toEqual([
       ['a.js', 'from-base! (plugin/enabled)'],
       ['b.js', omitted],
