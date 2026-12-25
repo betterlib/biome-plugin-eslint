@@ -6,8 +6,7 @@ export default defineConfig([
   {
     ...shared,
     entry: ['src/index.ts', 'src/cli.ts'],
-    // Node >= 22 supports ES2024
-    target: 'node22',
+    target: 'node20.9',
     platform: 'node',
   },
   {
