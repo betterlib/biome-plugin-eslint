@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { esModules, toSourcePath } from './es-modules'
+import { makeLargeFunctionsLazy } from './lazy-functions'
 import {
   babelInsteadOfHermes,
   IMPORT_META,
@@ -192,6 +193,11 @@ const globals: Plugin = {
   },
 }
 
+// Finding large functions takes about a second. That only pays off for modules like TypeScript, of
+// which a linter runs a small part. Smaller functions do not reduce the memory use further.
+const LARGE_MODULE = 5_000_000
+const LARGE_FUNCTION = 2_000
+
 /**
  * Bundles a module for Biome's JavaScript engine.
  *
@@ -207,7 +213,7 @@ export const bundlePlugin = async ({
 }: BundleOptions) => {
   const stdin = { contents, resolveDir }
   const unavailable = new Map<string, Set<string>>()
-  await build({
+  const { metafile, outputFiles } = await build({
     bundle: true,
     define: {
       ...IMPORT_META,
@@ -218,6 +224,7 @@ export const bundlePlugin = async ({
     external: ['@biomejs/runtime/plugin'],
     format: 'esm',
     inject: ['biome-plugin-eslint:globals'],
+    metafile: true,
     outfile,
     platform: 'browser',
     plugins: [
@@ -239,6 +246,13 @@ export const bundlePlugin = async ({
     stdin,
     // Makes regular expression literals with the `v` flag use the patched `RegExp`.
     supported: { 'regexp-set-notation': false },
+    write: false,
   })
+  const [{ text }] = outputFiles
+  const hasLargeModule = Object.values(metafile.outputs)
+    .flatMap(({ inputs }) => Object.values(inputs))
+    .some(({ bytesInOutput }) => bytesInOutput > LARGE_MODULE)
+  await mkdir(dirname(outfile), { recursive: true })
+  await writeFile(outfile, hasLargeModule ? makeLargeFunctionsLazy(text, LARGE_FUNCTION) : text)
   return Object.fromEntries([...unavailable].map(([name, ids]) => [name, [...ids].sort()]))
 }
