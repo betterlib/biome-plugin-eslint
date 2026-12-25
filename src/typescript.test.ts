@@ -3,13 +3,14 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ESLint, Linter } from 'eslint'
+import tseslint from 'typescript-eslint'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { lintWithBiome } from './lint-with-biome'
 import { createPluginProject } from './test-utils'
 
 const require = createRequire(import.meta.url)
-const parser: Linter.Parser = require('@typescript-eslint/parser')
-const plugin: ESLint.Plugin = require('@typescript-eslint/eslint-plugin')
+const { parser } = tseslint
+const plugin: ESLint.Plugin = tseslint.plugin
 
 const files = {
   'component.tsx': `import type { FC } from 'react'
@@ -52,14 +53,12 @@ afterAll(() => rm(directory, { force: true, maxRetries: 5, recursive: true }))
 it('reports what ESLint reports in Node.js, even if the config asks for type information', async () => {
   await createPluginProject(
     directory,
-    `import * as parser from ${JSON.stringify(require.resolve('@typescript-eslint/parser'))}
-    import * as plugin from ${JSON.stringify(require.resolve('@typescript-eslint/eslint-plugin'))}
-    export const eslint = createEslintRule({
+    `import tseslint from ${JSON.stringify(require.resolve('typescript-eslint'))}
+    export const eslint = createEslintRule([tseslint.configs.base, {
       files: ['**/*.ts', '**/*.tsx'],
-      languageOptions: { parser, parserOptions: { projectService: true } },
-      plugins: { '@typescript-eslint': plugin },
+      languageOptions: { parserOptions: { projectService: true } },
       rules: ${JSON.stringify(rules)},
-    })`,
+    }])`,
     files,
   )
   const linter = new Linter()

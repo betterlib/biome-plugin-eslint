@@ -74,7 +74,17 @@ defineMissing(globalThis, {
 
 globalThis.RegExp = PatchedRegExp
 
-defineMissing(Error, { captureStackTrace: ignore })
+defineMissing(Error, {
+  // The engine has no call sites, but callers of `prepareStackTrace` expect an array of them.
+  captureStackTrace: (target: Error) => {
+    const { stack } = new Error()
+    Object.defineProperty(target, 'stack', {
+      configurable: true,
+      value: Error.prepareStackTrace ? Error.prepareStackTrace(target, []) : stack,
+      writable: true,
+    })
+  },
+})
 
 defineMissing(String.prototype, {
   substr(this: string, start: number, length?: number) {

@@ -49,7 +49,7 @@ Building takes about 1 second, or about 5 seconds with typescript-eslint. Pass `
 
 The command lists the rules it leaves out:
 
-- Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint.
+- Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint. Their ESLint options do not carry over, so set the options in your Biome config too. `biome migrate eslint` converts some of them.
 - Rules that need type information, which Biome does not provide to plugins.
 
 ## Compatibility
