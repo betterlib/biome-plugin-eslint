@@ -19,6 +19,7 @@ const partialShims = new Map([
   ['node:assert', 'shims/assert'],
   ['node:assert/strict', 'shims/assert-strict'],
   ['node:fs', 'shims/fs'],
+  ['node:net', 'shims/net'],
   ['node:os', 'shims/os'],
   ['node:util', 'shims/util'],
   ['node:util/types', 'shims/util-types'],

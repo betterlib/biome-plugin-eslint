@@ -6,19 +6,19 @@ This page compares ESLint plugins inside Biome with the same plugins in Node.js.
 
 | Plugin | ESLint | Match | Mismatch | Error | Not verified | Not run | Threads | Memory in Biome | Time in Biome | Time in Node.js |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `eslint-plugin-unicorn` 81.0.2 | 10.17.0 | 116 | 2 | 3 | 276 | 9 | 4 | 2.1 GB | 39.2 s | 2.8 s |
-| `eslint-plugin-sonarjs` 4.2.3 | 10.17.0 | 38 | 1 | 24 | 162 | 71 | 2 | 2.2 GB | 116.3 s | 2.1 s |
-| `eslint-plugin-regexp` 3.3.3 | 10.17.0 | 2 | 31 | 0 | 49 | 0 | 4 | 0.9 GB | 6.2 s | 0.8 s |
-| `eslint-plugin-promise` 7.3.0 | 10.17.0 | 11 | 0 | 0 | 6 | 0 | 4 | 0.5 GB | 4.0 s | 0.6 s |
-| `@stylistic/eslint-plugin` 6.1.1 | 10.17.0 | 38 | 4 | 0 | 54 | 0 | 4 | 0.6 GB | 9.6 s | 1.6 s |
-| `eslint-plugin-perfectionist` 5.14.0 | 10.17.0 | 12 | 0 | 0 | 10 | 2 | 4 | 0.5 GB | 12.3 s | 7.3 s |
-| `eslint-plugin-simple-import-sort` 14.0.0 | 10.17.0 | 2 | 0 | 0 | 0 | 0 | 4 | 0.3 GB | 6.1 s | 0.9 s |
-| `eslint-plugin-react` 7.37.5 | 9.39.5 | 53 | 1 | 0 | 49 | 0 | 4 | 0.7 GB | 34.6 s | 1.9 s |
-| `eslint-plugin-react-hooks` 7.1.1 | 10.17.0 | 4 | 0 | 0 | 25 | 0 | 4 | 1.3 GB | 9.3 s | 1.0 s |
-| `eslint-plugin-jsx-a11y` 6.10.2 | 9.39.5 | 25 | 0 | 0 | 14 | 0 | 4 | 1.2 GB | 7.1 s | 0.9 s |
-| `eslint-plugin-jsdoc` 65.10.0 | 10.17.0 | 14 | 27 | 0 | 37 | 0 | 4 | 0.7 GB | 20.0 s | 1.7 s |
-| `@typescript-eslint/eslint-plugin` 8.77.0 | 10.17.0 | 47 | 0 | 0 | 25 | 67 | 4 | 2.9 GB | 28.2 s | 5.7 s |
-| `eslint-plugin-import-x` 4.20.4 | 10.17.0 | - | - | - | - | - | - | - | - | 1.2 s |
+| `eslint-plugin-unicorn` 81.0.2 | 10.17.0 | 118 | 2 | 1 | 276 | 9 | 4 | 1.9 GB | 40.8 s | 2.9 s |
+| `eslint-plugin-sonarjs` 4.2.3 | 10.17.0 | 38 | 1 | 23 | 163 | 71 | 2 | 2.0 GB | 139.4 s | 2.9 s |
+| `eslint-plugin-regexp` 3.3.3 | 10.17.0 | 2 | 31 | 0 | 49 | 0 | 4 | 0.7 GB | 7.5 s | 0.9 s |
+| `eslint-plugin-promise` 7.3.0 | 10.17.0 | 11 | 0 | 0 | 6 | 0 | 4 | 0.3 GB | 4.7 s | 0.6 s |
+| `@stylistic/eslint-plugin` 6.1.1 | 10.17.0 | 38 | 4 | 0 | 54 | 0 | 4 | 0.6 GB | 11.2 s | 1.7 s |
+| `eslint-plugin-perfectionist` 5.14.0 | 10.17.0 | 12 | 0 | 0 | 10 | 2 | 4 | 0.5 GB | 9.8 s | 1.2 s |
+| `eslint-plugin-simple-import-sort` 14.0.0 | 10.17.0 | 2 | 0 | 0 | 0 | 0 | 4 | 0.3 GB | 4.8 s | 0.5 s |
+| `eslint-plugin-react` 7.37.5 | 9.39.5 | 53 | 1 | 0 | 49 | 0 | 4 | 0.6 GB | 40.9 s | 2.2 s |
+| `eslint-plugin-react-hooks` 7.1.1 | 10.17.0 | 4 | 0 | 0 | 25 | 0 | 4 | 1.4 GB | 8.9 s | 1.1 s |
+| `eslint-plugin-jsx-a11y` 6.10.2 | 9.39.5 | 25 | 0 | 0 | 14 | 0 | 4 | 1.2 GB | 8.0 s | 1.0 s |
+| `eslint-plugin-jsdoc` 65.10.0 | 10.17.0 | 14 | 27 | 0 | 37 | 0 | 4 | 0.5 GB | 23.5 s | 1.6 s |
+| `@typescript-eslint/eslint-plugin` 8.77.0 | 10.17.0 | 47 | 0 | 0 | 25 | 67 | 4 | 2.9 GB | 21.6 s | 1.2 s |
+| `eslint-plugin-import-x` 4.20.4 | 10.17.0 | - | - | - | - | - | - | - | - | 1.3 s |
 
 - **Match**: Node.js reported at least one diagnostic, and Biome reported exactly the same ones.
 - **Mismatch**: The diagnostics differ.
@@ -39,10 +39,8 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 | Mismatch | Other position | 61 | `unicorn`, `sonarjs`, `regexp`, `@stylistic`, `react`, `jsdoc` |
 | Error | node:fs.existsSync is not available in Biome plugins. | 23 | `sonarjs` |
 | Mismatch | Missing and additional diagnostics | 3 | `regexp` |
-| Error | Intl.ListFormat.format is not available in Biome plugins. | 2 | `unicorn` |
 | Error | not a callable function | 1 | `unicorn` |
 | Mismatch | Missing diagnostics | 1 | `unicorn` |
-| Error | node:net.isIP is not available in Biome plugins. | 1 | `sonarjs` |
 | Mismatch | Other message | 1 | `@stylistic` |
 
 **Other position** has one known reason: Biome can only place a diagnostic on a token or a comment. ESLint can point inside one, for example at a character of a regular expression, and Biome then shows the start of the token or comment.
@@ -153,14 +151,6 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 </details>
 
 <details>
-<summary>Error: Intl.ListFormat.format is not available in Biome plugins. (2)</summary>
-
-- `unicorn/filename-case`
-- `unicorn/import-style`
-
-</details>
-
-<details>
 <summary>Error: not a callable function (1)</summary>
 
 - `unicorn/comment-content`
@@ -171,13 +161,6 @@ Measured once with Biome 2.6.12 and Node.js 26.12.1 on win32 x64 with 12 CPUs. T
 <summary>Mismatch: Missing diagnostics (1)</summary>
 
 - `unicorn/prefer-https`
-
-</details>
-
-<details>
-<summary>Error: node:net.isIP is not available in Biome plugins. (1)</summary>
-
-- `sonarjs/no-hardcoded-ip`
 
 </details>
 
