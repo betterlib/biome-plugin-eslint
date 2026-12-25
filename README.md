@@ -10,7 +10,7 @@
 [![Node.js](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbetterlib%2Fbiome-plugin-eslint%2Fmain%2Fpackage.json&query=%24.engines.node&logo=nodedotjs&label=Node.js)](#requirements)
 
 > [!WARNING]
-> This project is experimental and not ready for use yet.
+> This project is experimental.
 
 ## Usage
 

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import pidusage from 'pidusage'
-import { runBiome, watchPeakMemory } from './run-biome.js'
+import { readMemory, runBiome, watchPeakMemory } from './run-biome.js'
 
 const MEBIBYTE = 1024 ** 2
 
@@ -33,16 +31,30 @@ test('returns the diagnostics of Biome', async (context) => {
   )
 })
 
-test('measures the peak memory of a process', async (context) => {
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
-  context.after(() => child.kill())
-  const watching = watchPeakMemory(child)
+test('reads the memory of a process', async () => {
+  const memory = await readMemory(process.pid)
 
-  // By the time the second reading ends, the watcher has finished its first one.
-  await pidusage(child.pid)
-  await pidusage(child.pid)
-  child.kill()
+  assert.ok(memory > 10 * MEBIBYTE, `read ${memory} bytes`)
+})
 
-  const memory = await watching
-  assert.ok(memory > 10 * MEBIBYTE, `measured ${memory} bytes`)
+test('keeps the highest reading until the process exits', async () => {
+  const child = { exitCode: null, pid: 1, signalCode: null }
+  const readings = [3, 9, 5]
+  const read = async () => {
+    const memory = readings.shift()
+    if (readings.length === 0) child.exitCode = 0
+    return memory
+  }
+
+  assert.equal(await watchPeakMemory(child, read), 9)
+})
+
+test('has no peak for a process that exits before the first reading', async () => {
+  const child = { exitCode: null, pid: 1, signalCode: null }
+  const read = async () => {
+    child.exitCode = 0
+    throw new Error('No matching pid found')
+  }
+
+  assert.equal(await watchPeakMemory(child, read), undefined)
 })
