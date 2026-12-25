@@ -35,7 +35,7 @@
     "LICENSE-MIT"
   ],
   "engines": {
-    "node": "^20.9.0 || >=22.0.0"
+    "node": "^18.18.0 || >=20.0.0"
   },
   "scripts": {
     "build": "tsdown",
@@ -61,7 +61,7 @@
   },
   "peerDependencies": {
     "@biomejs/biome": "^2.6.9",
-    "eslint": "^9.15.0 || ^10.0.0"
+    "eslint": "^9.11.0 || ^10.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
