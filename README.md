@@ -44,7 +44,7 @@ The command lists the rules it leaves out:
 
 ## Requirements
 
-- Node.js >= 22
+- Node.js 20.9 or a later 20.x release, or 22 and later. ESLint 10 needs 20.19 or 22.13
 - Biome 2.6.9 or a later 2.x release
 - ESLint 9.15 or a later 9.x release, or any 10.x release
 

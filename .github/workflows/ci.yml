@@ -47,3 +47,9 @@ jobs:
           node-version: 24
       - run: npm install --no-save eslint@9.15.0 @biomejs/biome@2.6.9 @biomejs/runtime@2.6.9
       - run: npm run test
+      - run: npm run build
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20.9.0
+          package-manager-cache: false
+      - run: bash scripts/smoke-test.sh
