@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve as resolvePath } from 'node:path'
 import { build, type Plugin, type StdinOptions } from 'esbuild'
-import { inlineCreateRequire } from './node-features'
+import { defineRequireResolve, inlineCreateRequire } from './node-features'
 
 const SUFFIX = '.esm.mjs'
 
@@ -53,8 +53,9 @@ export const esModules = async (stdin: StdinOptions): Promise<Plugin> => {
       })
       onLoad({ filter: /\.esm\.mjs$/ }, async ({ path }) => {
         const sourcePath = toSourcePath(path)
+        const contents = inlineCreateRequire(await readFile(sourcePath, 'utf8'))
         return {
-          contents: inlineCreateRequire(await readFile(sourcePath, 'utf8')),
+          contents: defineRequireResolve(sourcePath, contents),
           loader: sourcePath.endsWith('.ts') ? 'ts' : 'js',
           resolveDir: dirname(sourcePath),
         }

@@ -14,6 +14,18 @@ const fixture = {
     module.exports = {
       requiredPath: () => path.join('a', '../b'),
       missingPackage: () => require('not-installed'),
+      resolvedPackages: () => {
+        const hasPackage = (name) => {
+          try {
+            return Boolean(require.resolve(name))
+          } catch (error) {
+            if (error.code === 'MODULE_NOT_FOUND') return false
+            throw error
+          }
+        }
+        return [hasPackage('globals'), hasPackage('not-installed')]
+      },
+      unknownPackage: (context) => require.resolve(context.filename),
     }`,
   'data.json': JSON.stringify({ from: 'data.json' }),
   'index.js': `
@@ -180,6 +192,13 @@ it('fails like Node.js when a package is not installed', () => {
   expect(results).toMatchObject({
     missingPackage: { code: 'MODULE_NOT_FOUND', message: "Cannot find module 'not-installed'" },
     typescript: { code: 'MODULE_NOT_FOUND' },
+  })
+})
+
+it('resolves the packages that the code names, and fails for others', () => {
+  expect(results).toMatchObject({
+    resolvedPackages: [true, false],
+    unknownPackage: { message: expect.stringContaining('is not available in Biome plugins.') },
   })
 })
 

@@ -3,7 +3,13 @@ import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { esModules, toSourcePath } from './es-modules'
-import { installedFiles, missingPackages, nodeModules } from './node-features'
+import {
+  babelInsteadOfHermes,
+  installedFiles,
+  missingPackages,
+  nodeModules,
+  RESOLVE_FUNCTION,
+} from './node-features'
 import { getRuntimePath } from './runtime-path'
 
 type BundleOptions = {
@@ -171,6 +177,7 @@ export const bundlePlugin = async ({
     define: {
       ESLINT_ROOT: JSON.stringify(root),
       'process.env.NODE_ENV': '"production"',
+      'require.resolve': RESOLVE_FUNCTION,
     },
     external: ['@biomejs/runtime/plugin'],
     format: 'esm',
@@ -183,6 +190,7 @@ export const bundlePlugin = async ({
         const path = toSourcePath(importer)
         unavailable.set(path, (unavailable.get(path) ?? new Set()).add(id))
       }),
+      babelInsteadOfHermes,
       unminifiedEsquery,
       universalEslint,
       missingPackages,
