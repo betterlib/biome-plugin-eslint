@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
@@ -12,6 +12,7 @@ import {
   nodeModules,
   RESOLVE_FUNCTION,
 } from './node-features'
+import { removeTypeChecker } from './remove-type-checker'
 import { getRuntimePath } from './runtime-path'
 
 type BundleOptions = {
@@ -207,7 +208,7 @@ export const bundlePlugin = async ({
 }: BundleOptions) => {
   const stdin = { contents, resolveDir }
   const unavailable = new Map<string, Set<string>>()
-  await build({
+  const { outputFiles } = await build({
     bundle: true,
     define: {
       ...IMPORT_META,
@@ -239,6 +240,9 @@ export const bundlePlugin = async ({
     stdin,
     // Makes regular expression literals with the `v` flag use the patched `RegExp`.
     supported: { 'regexp-set-notation': false },
+    write: false,
   })
+  await mkdir(dirname(outfile), { recursive: true })
+  await writeFile(outfile, removeTypeChecker(outputFiles[0].text))
   return Object.fromEntries([...unavailable].map(([name, ids]) => [name, [...ids].sort()]))
 }
