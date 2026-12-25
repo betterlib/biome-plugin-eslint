@@ -45,7 +45,7 @@ Add `biome-eslint.js` to `.gitignore`, then run `npm run lint`.
 
 Biome reports an error while the plugin file is missing, so build it once after cloning, before you open the project in an editor. You can run `biome-plugin-eslint` in the `prepare` script to do that on `npm install`, but `npm ci --omit=dev` then fails, because it runs `prepare` without installing the package.
 
-Building takes about 1 second, or about 5 seconds with typescript-eslint. Pass `--quiet` to print only errors. Run `npx biome-plugin-eslint --help` for all options.
+Building takes about 1 second, or about 6 seconds with typescript-eslint. Pass `--quiet` to print only errors. Run `npx biome-plugin-eslint --help` for all options.
 
 The command lists the rules it leaves out:
 

@@ -55,6 +55,7 @@
     "release:version": "node scripts/release/next-version.js"
   },
   "dependencies": {
+    "acorn": "^8.19.2",
     "dequal": "^2.0.3",
     "esbuild": "^0.28.2",
     "pathe": "^2.0.3",
