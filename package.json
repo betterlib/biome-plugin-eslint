@@ -54,8 +54,10 @@
     "release:version": "node scripts/release/next-version.js"
   },
   "dependencies": {
+    "dequal": "^2.0.3",
     "esbuild": "^0.28.2",
-    "pathe": "^2.0.3"
+    "pathe": "^2.0.3",
+    "unicode-segmenter": "^0.17.3"
   },
   "peerDependencies": {
     "@biomejs/biome": "^2.6.9",

@@ -4,31 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ESLint, Linter } from 'eslint'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { bundlePlugin, getRuntimePath } from './bundle'
-import { lintWithBiome, writeFiles } from './test-utils'
+import { createPluginProject, lintWithBiome } from './test-utils'
 
 const require = createRequire(import.meta.url)
 const promise: ESLint.Plugin = require('eslint-plugin-promise')
 
 let directory: string
 
-const createProject = async (name: string, contents: string, files: Record<string, string>) => {
-  const root = join(directory, name)
-  await writeFiles(root, {
-    'biome.json': JSON.stringify({ root: true, plugins: ['./plugin.js'] }),
-    'package.json': JSON.stringify({ type: 'module' }),
-    ...Object.fromEntries(
-      Object.entries(files).map(([path, contents]) => [`src/${path}`, contents]),
-    ),
-  })
-  await bundlePlugin({
-    contents: `import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}\n${contents}`,
-    coreRules: ['no-var'],
-    outfile: join(root, 'plugin.js'),
-    resolveDir: root,
-  })
-  return root
-}
+const createProject = (name: string, contents: string, files: Record<string, string>) =>
+  createPluginProject(join(directory, name), contents, files)
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'biome-plugin-eslint-'))

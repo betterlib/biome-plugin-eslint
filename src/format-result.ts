@@ -18,7 +18,7 @@ export const formatResult = ({
     ),
     ...formatSection('Skipped, because they need type information:', typeAwareRules),
     ...formatSection(
-      'These packages import Node.js modules. Rules that call them fail inside Biome:',
+      'These packages import Node.js modules. Rules that need them fail or miss problems in Biome:',
       Object.entries(nodeModules).map(([name, ids]) => `${name}: ${ids.join(', ')}`),
     ),
   ].join('\n\n')
