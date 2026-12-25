@@ -35,6 +35,10 @@ The command lists the rules it leaves out:
 - Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint.
 - Rules that need type information, which Biome does not provide to plugins.
 
+## Compatibility
+
+The [compatibility table](./docs/compatibility.md) shows how the rules of popular ESLint plugins behave inside Biome compared with Node.js.
+
 ## TypeScript
 
 TypeScript support is experimental. Set up [typescript-eslint](https://typescript-eslint.io) in your ESLint config as usual, and the plugin checks `.ts`, `.tsx` and `.d.ts` files with it.

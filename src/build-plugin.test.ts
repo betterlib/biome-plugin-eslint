@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildPlugin } from './build-plugin'
 import { formatResult } from './format-result'
-import { lintWithBiome, writeFiles } from './test-utils'
+import { lintWithBiome } from './lint-with-biome'
+import { writeFiles } from './test-utils'
 
 const require = createRequire(import.meta.url)
 

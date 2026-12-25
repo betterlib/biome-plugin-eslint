@@ -50,7 +50,8 @@
     "check": "biome check --write",
     "ci": "biome ci",
     "prepublishOnly": "npm run build",
-    "test:scripts": "node --test scripts/release/next-version.test.js",
+    "test:scripts": "node --test scripts/release/next-version.test.js scripts/compatibility/compare.test.js",
+    "compatibility": "npm run build && node scripts/compatibility/run.js",
     "release:version": "node scripts/release/next-version.js"
   },
   "dependencies": {
