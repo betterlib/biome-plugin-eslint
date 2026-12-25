@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { esModules, toSourcePath } from './es-modules'
+import { makeLargeFunctionsLazy } from './lazy-functions'
 import {
   babelInsteadOfHermes,
   installedFiles,
@@ -191,6 +192,11 @@ const globals: Plugin = {
   },
 }
 
+// Finding large functions takes about a second. That only pays off for modules like TypeScript, of
+// which a linter runs a small part. A lower limit made linting slower, for the same memory.
+const LARGE_MODULE = 4_000_000
+const LARGE_FUNCTION = 7_000
+
 /**
  * Bundles a module for Biome's JavaScript engine.
  *
@@ -207,7 +213,7 @@ export const bundlePlugin = async ({
 }: BundleOptions) => {
   const stdin = { contents, resolveDir }
   const unavailable = new Map<string, Set<string>>()
-  const { outputFiles } = await build({
+  const { metafile, outputFiles } = await build({
     bundle: true,
     define: {
       ...MODULE_LOCATION,
@@ -218,6 +224,7 @@ export const bundlePlugin = async ({
     external: ['@biomejs/runtime/plugin'],
     format: 'esm',
     inject: ['biome-plugin-eslint:globals'],
+    metafile: true,
     // To keep comments, esbuild writes `({ a: (a) } = b)`, whose inner parentheses are a syntax error
     // in Biome's JavaScript engine.
     minifyWhitespace: true,
@@ -245,7 +252,11 @@ export const bundlePlugin = async ({
     supported: { 'regexp-set-notation': false },
     write: false,
   })
+  const text = removeTypeChecker(outputFiles[0].text)
+  const hasLargeModule = Object.values(metafile.outputs)
+    .flatMap(({ inputs }) => Object.values(inputs))
+    .some(({ bytesInOutput }) => bytesInOutput > LARGE_MODULE)
   await mkdir(dirname(outfile), { recursive: true })
-  await writeFile(outfile, removeTypeChecker(outputFiles[0].text))
+  await writeFile(outfile, hasLargeModule ? makeLargeFunctionsLazy(text, LARGE_FUNCTION) : text)
   return Object.fromEntries([...unavailable].map(([name, ids]) => [name, [...ids].sort()]))
 }
