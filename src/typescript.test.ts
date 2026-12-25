@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ESLint, Linter } from 'eslint'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createPluginProject, lintWithBiome } from './test-utils'
+import { lintWithBiome } from './lint-with-biome'
+import { createPluginProject } from './test-utils'
 
 const require = createRequire(import.meta.url)
 const parser: Linter.Parser = require('@typescript-eslint/parser')

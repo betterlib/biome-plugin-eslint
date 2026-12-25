@@ -3,7 +3,8 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createPluginProject, lintWithBiome, writeFiles } from './test-utils'
+import { lintWithBiome } from './lint-with-biome'
+import { createPluginProject, writeFiles } from './test-utils'
 
 const eslintPath = createRequire(import.meta.url).resolve('eslint/package.json')
 
