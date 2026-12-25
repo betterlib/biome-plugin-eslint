@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
@@ -120,6 +121,20 @@ const universalEslint: Plugin = {
   },
 }
 
+// Every thread parses the whole bundle, and a string parses much faster than an object literal.
+const largeJson: Plugin = {
+  name: 'large-json',
+  setup: ({ onLoad }) => {
+    onLoad({ filter: /\.json$/, namespace: 'file' }, async ({ path }) => {
+      const text = await readFile(path, 'utf8')
+      // esbuild drops the unused properties of smaller files, such as package.json.
+      if (text.length < 10_000) return undefined
+      const json = JSON.stringify(JSON.stringify(JSON.parse(text.replace(/^\ufeff/, ''))))
+      return { contents: `module.exports = JSON.parse(${json})`, loader: 'js' }
+    })
+  },
+}
+
 // The data for comparing strings and parsing URLs is large, so a thread only loads it when needed.
 const globals: Plugin = {
   name: 'globals',
@@ -212,6 +227,7 @@ export const bundlePlugin = async ({
       onlyCoreRules(coreRules),
       coreRulesForPlugins,
       installedFiles,
+      largeJson,
       globals,
     ],
     stdin,

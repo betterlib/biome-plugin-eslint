@@ -28,6 +28,7 @@ const fixture = {
       unknownPackage: (context) => require.resolve(context.filename),
     }`,
   'data.json': JSON.stringify({ from: 'data.json' }),
+  'large.json': JSON.stringify({ 'a-b': 'x'.repeat(10_000) }),
   'index.js': `
     import assert from 'node:assert'
     import strictAssert from 'node:assert/strict'
@@ -45,6 +46,7 @@ const fixture = {
     import { builtinRules } from 'eslint/use-at-your-own-risk'
     import globals from 'globals'
     import common from './common.cjs'
+    import large from './large.json' with { type: 'json' }
 
     const load = createRequire(import.meta.url)
     class CustomESLint extends ESLint {}
@@ -74,6 +76,7 @@ const fixture = {
       looseAssertFails: () => assert.equal(1, 2),
       strictAssertFails: () => strictAssert.equal(1, '1'),
       createdRequire: () => load('./data.json'),
+      largeJson: () => [large['a-b'].length, load('./large.json')['a-b'].length],
       typescript: () => load('typescript'),
       ownManifest: () => JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')).name,
       otherFile: () => readFileSync('biome.json', 'utf8'),
@@ -214,6 +217,7 @@ it('provides node:assert, node:os and node:util functions', () => {
 it('loads the files of a package, and fails for other files', () => {
   expect(results).toMatchObject({
     createdRequire: { from: 'data.json' },
+    largeJson: [10_000, 10_000],
     otherFile: { message: 'node:fs.readFileSync is not available in Biome plugins.' },
     ownManifest: 'fixture',
     unavailableFunction: { message: 'node:fs.existsSync is not available in Biome plugins.' },
