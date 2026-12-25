@@ -46,6 +46,17 @@ TypeScript support is experimental. Set up [typescript-eslint](https://typescrip
 - Every run takes about 10 seconds longer, because the plugin contains the TypeScript compiler. It then checks files much more slowly than ESLint in Node.js.
 - Rules that need type information are left out. The parser options `project` and `projectService` have no effect.
 
+## Memory
+
+Biome loads the plugin once per thread and uses one thread per CPU by default, so memory grows with the number of threads. Plugins that contain the TypeScript compiler, such as typescript-eslint and `eslint-plugin-sonarjs`, need about 1 GB per thread.
+
+Use fewer threads if memory runs short:
+
+- `biome ci`: Pass `--threads=4`.
+- `biome lint`: Set the environment variable `RAYON_NUM_THREADS` to `4`. Biome does not document this variable, so a later release may ignore it.
+
+With a small plugin on a PC with 12 CPUs, 4 threads used 0.4 GB instead of 1.1 GB and were not slower. The [compatibility table](./docs/compatibility.md) lists the memory that each plugin needs.
+
 ## Limitations
 
 - Fixes are not applied.

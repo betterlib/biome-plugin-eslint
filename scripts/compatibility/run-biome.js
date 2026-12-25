@@ -15,7 +15,7 @@ const biomePath = createRequire(
 
 const watchPeakMemory = async (biome) => {
   if (process.platform === 'win32') {
-    const script = `$p = Get-Process -Id ${biome.pid}; while (-not $p.HasExited) { $p.PeakPagedMemorySize64; Start-Sleep -Milliseconds 250; $p.Refresh() }`
+    const script = `$p = Get-Process -Id ${biome.pid}; while ($p -and -not $p.HasExited) { $p.PeakPagedMemorySize64; Start-Sleep -Milliseconds 250; $p.Refresh() }`
     const watcher = spawn('powershell.exe', ['-NoProfile', '-Command', script])
     return Math.max(0, ...(await text(watcher.stdout)).split(/\s+/).map(Number))
   }
