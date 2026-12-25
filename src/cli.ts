@@ -12,6 +12,7 @@ Options:
   -c, --config <path>      ESLint config to use (default: eslint.config.*)
   -o, --out-file <path>    Plugin file to write (default: biome-eslint.js)
       --keep-biome-rules   Also run the ESLint rules that Biome implements itself
+      --quiet              Print only errors
   -h, --help               Show this help`
 
 try {
@@ -21,6 +22,7 @@ try {
       help: { short: 'h', type: 'boolean' },
       'keep-biome-rules': { type: 'boolean' },
       'out-file': { short: 'o', type: 'string' },
+      quiet: { type: 'boolean' },
     },
   })
   if (values.help) {
@@ -31,7 +33,7 @@ try {
       keepBiomeRules: values['keep-biome-rules'],
       outfile: values['out-file'],
     })
-    console.log(formatResult(result))
+    if (!values.quiet) console.log(formatResult(result))
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
