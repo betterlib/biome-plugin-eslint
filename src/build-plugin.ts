@@ -6,6 +6,7 @@ import { findBiomeEquivalents } from './biome-equivalents'
 import { bundlePlugin } from './bundle'
 import { classifyRules } from './classify-rules'
 import { omitDisabledRules } from './omit-disabled-rules'
+import { recordReads } from './record-reads'
 import { getRuntimePath } from './runtime-path'
 
 export type BuildPluginOptions = {
@@ -32,9 +33,23 @@ type ConfigModule = {
 }
 
 // ESLint waits for a promise of the whole config and for promises in its array.
-const loadConfig = async (path: string) => {
+const importConfig = async (path: string) => {
   const { default: config }: ConfigModule = await import(pathToFileURL(path).href)
   return Promise.all([await config].flat())
+}
+
+type LoadedConfig = Awaited<ReturnType<typeof recordReads<Linter.Config[]>>>
+
+// Node.js runs a config only once, so later builds need what the first one read.
+const loadedConfigs = new Map<string, Promise<LoadedConfig>>()
+let lastLoad: Promise<unknown> = Promise.resolve()
+
+const loadConfig = (path: string) => {
+  const load = () => recordReads(dirname(path), () => importConfig(path))
+  const loaded = loadedConfigs.get(path) ?? lastLoad.then(load, load)
+  loadedConfigs.set(path, loaded)
+  lastLoad = loaded
+  return loaded
 }
 
 /**
@@ -54,7 +69,7 @@ export const buildPlugin = async ({
 }: BuildPluginOptions = {}) => {
   const configPath = resolve(config)
   const outputDirectory = dirname(resolve(outfile))
-  const eslintConfig = await loadConfig(configPath)
+  const { reads, result: eslintConfig } = await loadConfig(configPath)
   const classified = classifyRules(
     eslintConfig,
     keepBiomeRules ? new Map() : await findBiomeEquivalents(eslintConfig),
@@ -75,6 +90,7 @@ export const buildPlugin = async ({
     coreRules: classified.rules,
     outfile: resolve(outfile),
     plugins: [omitDisabledRules(eslintConfig, classified.rules)],
+    reads,
     resolveDir: dirname(configPath),
     root: relative(outputDirectory, dirname(configPath)) || '.',
   })

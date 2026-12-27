@@ -1,12 +1,14 @@
 import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { builtinModules, createRequire, isBuiltin } from 'node:module'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'esbuild'
 import { getRuntimePath } from './runtime-path'
 
 const require = createRequire(import.meta.url)
+
+const ownDirectory = dirname(getRuntimePath('runtime'))
 
 const toPosix = (path: string) => path.replaceAll('\\', '/')
 
@@ -266,18 +268,48 @@ const embedPackageFiles = async (path: string, source: string) => {
     ${source}`
 }
 
-/** Lets the modules of a package find the installed files of the package. */
-export const installedFiles: Plugin = {
-  name: 'installed-files',
+/**
+ * Prepares a module of the project, such as the config, so that it works like during the build.
+ *
+ * The module gets its real location, which the plugin finds relative to its own file.
+ */
+export const defineProjectModule = (path: string, source: string, outputDirectory: string) => {
+  // The modules of this package mention the names below, and the code added here needs them.
+  if (path.startsWith(ownDirectory)) return source
+  // Packages always run in production mode, but the project gets the variable from the build.
+  const prepared = inlineCreateRequire(source).replace(
+    /(?<![\w$.])process\.env\.NODE_ENV\b/g,
+    'globalThis.process.env.NODE_ENV',
+  )
+  const isEsModule = usesImportMeta(prepared)
+  if (!isEsModule && !usesCommonJsLocation(prepared)) return prepared
+  const shim = JSON.stringify(getRuntimePath('shims/project-module'))
+  const location = JSON.stringify(toPosix(relative(outputDirectory, path)))
+  // An `import` would turn a CommonJS module into an ES module.
+  return `
+    ${isEsModule ? `import { locateModule } from ${shim}` : `const { locateModule } = require(${shim})`}
+    const {
+      dirname: ${MODULE_LOCATION['import.meta.dirname']},
+      filename: ${MODULE_LOCATION['import.meta.filename']},
+      url: ${MODULE_LOCATION['import.meta.url']},
+    } = locateModule(${location})
+    ${prepared}`
+}
+
+/** Lets the modules of packages and of the project find files. */
+export const moduleLocations = (outputDirectory: string): Plugin => ({
+  name: 'module-locations',
   setup: ({ onLoad }) => {
     onLoad({ filter: /\.[cm]?[jt]s$/, namespace: 'file' }, async ({ path }) => {
       const source = await readFile(path, 'utf8')
-      const inlined = await embedPackageFiles(
-        path,
-        usesImportMeta(source) ? inlineCreateRequire(source) : source,
-      )
-      const contents = defineRequireResolve(path, inlined)
+      const located = parsePackagePath(path)
+        ? await embedPackageFiles(
+            path,
+            usesImportMeta(source) ? inlineCreateRequire(source) : source,
+          )
+        : defineProjectModule(path, source, outputDirectory)
+      const contents = defineRequireResolve(path, located)
       return contents === source ? undefined : { contents, loader: 'default' }
     })
   },
-}
+})

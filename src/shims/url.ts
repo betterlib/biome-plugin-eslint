@@ -1,20 +1,22 @@
+import { resolve } from 'pathe'
+import { cwd } from './process'
 import { createUnavailableError } from './unavailable'
 
 // The bundle defines these globals before any module loads.
 export const { URL, URLSearchParams } = globalThis
 
-/** Only converts the URLs that bundled packages get from `import.meta.url` or `pathToFileURL`. */
+/** Returns paths with slashes on every system, like the other replacements of Node.js modules. */
 export const fileURLToPath = (url: unknown) => {
   const text = String(url)
-  // The path of another file depends on the operating system, which plugins cannot know.
-  if (!text.startsWith('file:///node_modules/')) {
-    throw createUnavailableError('node:url.fileURLToPath')
-  }
-  return decodeURIComponent(text.slice('file://'.length))
+  if (!text.startsWith('file:///')) throw createUnavailableError('node:url.fileURLToPath')
+  return decodeURIComponent(text.slice('file://'.length)).replace(/^\/(?=[a-z]:)/i, '')
 }
 
-/** Only converts the paths that bundled packages get from `__filename` and `__dirname`. */
-export const pathToFileURL = (path: string) => {
-  if (!path.startsWith('/node_modules/')) throw createUnavailableError('node:url.pathToFileURL')
-  return new URL(`file://${encodeURI(path)}`)
+/** Returns the URL as text. Unlike the class, this does not need the large data for parsing URLs. */
+export const toFileUrl = (path: string) => {
+  const absolute = resolve(cwd(), path)
+  const encoded = encodeURI(absolute).replaceAll('?', '%3F').replaceAll('#', '%23')
+  return absolute.startsWith('/') ? `file://${encoded}` : `file:///${encoded}`
 }
+
+export const pathToFileURL = (path: string) => new URL(toFileUrl(path))

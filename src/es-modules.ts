@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve as resolvePath } from 'node:path'
 import { build, type Plugin, type StdinOptions } from 'esbuild'
-import { defineRequireResolve, inlineCreateRequire } from './node-features'
+import { defineProjectModule, defineRequireResolve } from './node-features'
 
 const SUFFIX = '.esm.mjs'
 
@@ -9,8 +9,8 @@ const SUFFIX = '.esm.mjs'
 export const toSourcePath = (path: string) =>
   path.endsWith(SUFFIX) ? path.slice(0, -SUFFIX.length) : path
 
-/** Lists the ES modules that `stdin` imports, without those of packages. */
-const findEsModules = async (stdin: StdinOptions) => {
+/** Lists the modules of the project that `stdin` imports, without those of packages. */
+export const findProjectModules = async (stdin: StdinOptions) => {
   const { metafile } = await build({
     bundle: true,
     format: 'esm',
@@ -21,12 +21,12 @@ const findEsModules = async (stdin: StdinOptions) => {
     stdin,
     write: false,
   })
-  return new Set(
-    Object.entries(metafile.inputs)
-      .filter(([path, { format }]) => format === 'esm' && /\.[jt]s$/.test(path))
-      .map(([path]) => resolvePath(path)),
-  )
+  return Object.entries(metafile.inputs)
+    .filter(([path]) => path !== '<stdin>')
+    .map(([path, { format }]) => ({ format, path: resolvePath(path) }))
 }
+
+type ProjectModule = Awaited<ReturnType<typeof findProjectModules>>[number]
 
 /**
  * Makes the default import of a CommonJS package its `module.exports`, as in Node.js.
@@ -34,8 +34,12 @@ const findEsModules = async (stdin: StdinOptions) => {
  * esbuild only does that for files that are ES modules by their extension or `package.json`. Node.js
  * also detects them by their syntax, so this gives such files another extension.
  */
-export const esModules = async (stdin: StdinOptions): Promise<Plugin> => {
-  const paths = await findEsModules(stdin)
+export const esModules = (projectModules: ProjectModule[], outputDirectory: string): Plugin => {
+  const paths = new Set(
+    projectModules
+      .filter(({ format, path }) => format === 'esm' && /\.[jt]s$/.test(path))
+      .map(({ path }) => path),
+  )
   const plugin: Plugin = {
     name: 'es-modules',
     setup: ({ onLoad, onResolve, resolve }) => {
@@ -53,7 +57,8 @@ export const esModules = async (stdin: StdinOptions): Promise<Plugin> => {
       })
       onLoad({ filter: /\.esm\.mjs$/ }, async ({ path }) => {
         const sourcePath = toSourcePath(path)
-        const contents = inlineCreateRequire(await readFile(sourcePath, 'utf8'))
+        const source = await readFile(sourcePath, 'utf8')
+        const contents = defineProjectModule(sourcePath, source, outputDirectory)
         return {
           contents: defineRequireResolve(sourcePath, contents),
           loader: sourcePath.endsWith('.ts') ? 'ts' : 'js',

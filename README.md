@@ -47,6 +47,13 @@ Biome reports an error while the plugin file is missing, so build it once after 
 
 Building takes about 1 second, or about 6 seconds with typescript-eslint. Pass `--quiet` to print only warnings and errors. Run `npx biome-plugin-eslint --help` for all options.
 
+The build runs your ESLint config in Node.js, and Biome runs it again. For that, the plugin file contains:
+
+- The environment variables that the config names, such as `process.env.CI`, with their values during the build.
+- The files outside `node_modules` that the config read with `readFileSync()`, such as `.gitignore`. Files like `.env` are left out, because they often contain secrets.
+
+Rebuild the plugin when they change, and do not publish it if they contain secrets.
+
 The command lists the rules it leaves out:
 
 - Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint. Their ESLint options do not carry over, so set the options in your Biome config too. `biome migrate eslint` converts some of them.
