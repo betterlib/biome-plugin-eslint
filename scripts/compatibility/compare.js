@@ -1,7 +1,7 @@
 const RULE_FAILURE = /^Rule "([^"]+)" failed: (?:Error while loading rule '[^']+': )?(.*)/
 const RULE_LIMITATION = /^Rule "([^"]+)" may miss problems or report wrong ones: (.*)/
 const UNAVAILABLE = / is not available in Biome plugins\.$/
-const RULE_ID = / \(((?:@?[\w-]+\/)+[\w-]+)\)$/
+const RULE_ID = / \(((?:@?[\w-]+\/)+[\w-]+)(?: at \d+:\d+)?\)$/
 
 /**
  * Converts a position of ESLint, which counts UTF-16 units, to that of Biome, which counts characters.

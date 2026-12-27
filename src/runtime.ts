@@ -115,7 +115,10 @@ export const createEslintRule = (
         }
         for (const message of messages) {
           if (isUnmatchedFile(message)) continue
-          const text = message.ruleId ? `${message.message} (${message.ruleId})` : message.message
+          // Biome can only point to the start of a token or comment.
+          const position = !source.startsElement(message) && `at ${message.line}:${message.column}`
+          const details = [message.ruleId, position].filter(Boolean).join(' ')
+          const text = details ? `${message.message} (${details})` : message.message
           registerDiagnostic(source.elementAt(message), toBiomeSeverity(message.severity), text)
         }
       } finally {

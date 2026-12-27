@@ -13,6 +13,7 @@ const cases = [
   ['no diagnostics verify nothing', [], [], 'unverified'],
   ['a column differs', [rule('1:2', 'm')], [at('1:1', 'm (x/y)')], 'moved'],
   ['a line differs', [rule('2:1', 'm')], [at('1:1', 'm (x/y)')], 'moved'],
+  ['a position is part of the message', [rule('1:5', 'm')], [at('1:1', 'm (x/y at 1:5)')], 'moved'],
   ['a message differs', [rule('1:1', 'm')], [at('1:1', 'n (x/y)')], 'different', 'Other message'],
   [
     'a repeated diagnostic is missing',
