@@ -24,8 +24,8 @@ export const createPluginProject = async (
     ),
   })
   await bundlePlugin({
-    contents: `import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}\n${contents}`,
-    coreRules: ['no-var'],
+    contents: `import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}\nexport { eslintLimit } from ${JSON.stringify(getRuntimePath('runtime'))}\n${contents}`,
+    coreRules: ['no-undef', 'no-var'],
     outfile: join(root, 'plugin.js'),
     resolveDir: root,
   })

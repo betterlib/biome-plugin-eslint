@@ -32,6 +32,8 @@ type Mapped = { readonly [K in keyof Example<1>]?: Example<1>[K] } | \`\${number
 import fs = require('fs')
 export { Inner, Duplicate, Example, value, overload, type Mapped, fs }
 `,
+  'long.ts': `const text = ${Array(120).fill("'a'").join(' + ')} as any
+`,
 }
 
 const rules = Object.fromEntries(

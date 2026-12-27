@@ -16,6 +16,7 @@ import {
 import { createOmittedRule } from './omit-disabled-rules'
 import { removeTypeChecker } from './remove-type-checker'
 import { getRuntimePath } from './runtime-path'
+import { shallowRecursion } from './shallow-recursion'
 
 type BundleOptions = {
   /** Source of the module that exports the Biome rules. */
@@ -243,6 +244,7 @@ export const bundlePlugin = async ({
       missingPackages,
       onlyCoreRules(coreRules),
       coreRulesForPlugins,
+      shallowRecursion,
       installedFiles,
       largeJson,
       globals,

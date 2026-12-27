@@ -83,7 +83,7 @@ With a small plugin on a PC with 12 CPUs, 4 threads used 0.4 GB instead of 1.1 G
 - Comments like `/* eslint rule: "error" */` cannot turn on every rule, because the plugin leaves out rules that your ESLint config does not enable. Biome then reports an error for the rule. Enable it in the config, for example only for some files, and rebuild.
 - The other rules still run when one fails, but ESLint checks the file again without the rules that failed.
 - Editors keep using the old plugin after a rebuild, or mix diagnostics of the old and the new one, because Biome does not watch plugin files. Save `biome.json` again, even without a change, or restart Biome (**Biome: Restart** in VS Code).
-- Files with very deep nesting, such as 20 nested callbacks, fail with an error because Biome's JavaScript engine limits recursion.
+- ESLint does not check files with very deep nesting or very long expressions, because Biome's JavaScript engine limits recursion. Biome then reports an error for the file. Up to about 20 nested callbacks, 200 chained calls like `a.b().c()`, 200 `else if` branches and 400 operands of `+` work. With typescript-eslint, the numbers are about 15, 60, 125 and 150.
 
 ## Requirements
 
