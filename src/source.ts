@@ -1,4 +1,14 @@
-import type { JsAstElement, JsAstNode, JsAstToken, TriviaPiece } from '@biomejs/runtime/plugin'
+import {
+  type AnyJsAstNode,
+  createMutation,
+  factory,
+  type JsAstElement,
+  type JsAstNode,
+  type JsAstToken,
+  type TriviaPiece,
+} from '@biomejs/runtime/plugin'
+import type { Rule } from 'eslint'
+import { mergeFixes, type TokenRange, toTokenChange } from './fixes'
 
 type Segment = { start: number; element: JsAstToken | TriviaPiece }
 
@@ -25,10 +35,10 @@ const withTrivia = <E extends JsAstElement>(element: E) => [
   ...element.trailingTrivia(),
 ]
 
-const createSegments = (root: JsAstNode) => {
+const createSegments = (tokens: JsAstToken[]) => {
   const segments: Segment[] = []
   let start = 0
-  for (const element of collectTokens(root).flatMap(withTrivia)) {
+  for (const element of tokens.flatMap(withTrivia)) {
     segments.push({ start, element })
     start += element.text.length
   }
@@ -44,6 +54,22 @@ const findSegment = (segments: Segment[], offset: number) => {
     else high = middle - 1
   }
   return segments[low]
+}
+
+const getLength = (elements: readonly { text: string }[]) =>
+  elements.reduce((length, { text }) => length + text.length, 0)
+
+const createTokenRanges = (tokens: JsAstToken[]) => {
+  const ranges: TokenRange[] = []
+  let start = 0
+  for (const token of tokens) {
+    const coreStart = start + getLength(token.leadingTrivia())
+    const coreEnd = coreStart + token.text.length
+    const end = coreEnd + getLength(token.trailingTrivia())
+    ranges.push({ start, coreStart, coreEnd, end })
+    start = end
+  }
+  return ranges
 }
 
 const findAncestorWithText = (token: JsAstToken, text: string) =>
@@ -67,7 +93,7 @@ const once = <T extends object>(create: () => T) => {
 }
 
 /** Rebuilds a file's source text and maps ESLint locations back to Biome's syntax tree. */
-export const restoreSource = (root: JsAstNode) => {
+export const restoreSource = (root: AnyJsAstNode) => {
   // `root.text` lacks the trivia around the first and last tokens.
   const text = root
     .childrenWithTokens()
@@ -76,7 +102,9 @@ export const restoreSource = (root: JsAstNode) => {
     .join('')
 
   // Visiting every token is slow, so files without diagnostics skip it.
-  const getSegments = once(() => createSegments(root))
+  const getTokens = once(() => collectTokens(root))
+  const getSegments = once(() => createSegments(getTokens()))
+  const getTokenRanges = once(() => createTokenRanges(getTokens()))
   const getLineStarts = once(() => createLineStarts(text))
 
   // Rules may report a line outside the file, such as 0 for a problem with the whole file.
@@ -100,5 +128,30 @@ export const restoreSource = (root: JsAstNode) => {
     return findAncestorWithText(element, text.slice(start, toOffset(endLine, endColumn))) ?? element
   }
 
-  return { text, elementAt, startsElement }
+  /** Converts fixes of ESLint, without those that overlap an earlier one, to one of Biome. */
+  const createFix = (fixes: Rule.Fix[]) => {
+    // ESLint does not count the BOM.
+    const offset = text.startsWith(BOM) ? BOM.length : 0
+    const { range, text: newText } = mergeFixes(text.slice(offset), fixes)
+    const change = toTokenChange(text, getTokenRanges(), {
+      range: [range[0] + offset, range[1] + offset],
+      text: newText,
+    })
+    if (!change) return undefined
+    const { first, last, anchor, anchorText } = change
+    const mutation = createMutation(root)
+    getTokens()
+      .slice(first, last + 1)
+      .forEach((token, index) => {
+        // Biome writes the text of a token as is and parses the file again, so the kind has no effect.
+        if (first + index === anchor) {
+          mutation.replaceToken(token, factory.token('IDENT', anchorText))
+        } else {
+          mutation.removeToken(token)
+        }
+      })
+    return mutation
+  }
+
+  return { text, createFix, elementAt, startsElement }
 }

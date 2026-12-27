@@ -40,14 +40,18 @@ export const parseDiagnostics = (output: string) => {
     }))
 }
 
-export const lintWithBiome = async (root: string) => {
-  const output = await new Promise<string>((resolve, reject) => {
+const runBiome = (root: string, args: string[]) =>
+  new Promise<string>((resolve, reject) => {
     execFile(
       process.execPath,
-      [biomePath, ...lintArguments],
+      [biomePath, ...args],
       { cwd: root, maxBuffer: 1024 ** 3 },
       (error, stdout, stderr) => (stdout ? resolve(stdout) : reject(error ?? new Error(stderr))),
     )
   })
-  return parseDiagnostics(output)
-}
+
+export const lintWithBiome = async (root: string) =>
+  parseDiagnostics(await runBiome(root, lintArguments))
+
+/** Applies the safe fixes to the files in `src`. */
+export const fixWithBiome = (root: string) => runBiome(root, [...lintArguments, '--write'])

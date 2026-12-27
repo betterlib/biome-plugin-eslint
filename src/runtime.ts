@@ -1,6 +1,7 @@
 import { ast, defineRule, registerDiagnostic } from '@biomejs/runtime/plugin'
 import { Linter } from 'eslint/universal'
 import { normalize } from 'pathe'
+import { createLoopDetection } from './fixes'
 import { toBiomeSeverity } from './severity'
 import { cwd } from './shims/process'
 import { skipFailingRules } from './skip-failing-rules'
@@ -71,6 +72,19 @@ const createVerify = (linter: Linter, configs: Linter.Config[], disabledRules: s
     })
 }
 
+// Biome checks a file again after each fix. ESLint needs at most 10 passes for all of them.
+const MAX_SEPARATE_FIXES = 10
+
+/** Returns the fixes to offer for each message. */
+const selectFixes = (messages: Linter.LintMessage[]) => {
+  const fixes = new Map(
+    messages.flatMap((message) => (message.fix ? [[message, [message.fix]]] : [])),
+  )
+  if (fixes.size <= MAX_SEPARATE_FIXES) return fixes
+  const [firstMessage] = fixes.keys()
+  return fixes.set(firstMessage, [...fixes.values()].flat())
+}
+
 const query = ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE')
 
 let unfinishedFile: string | undefined
@@ -83,6 +97,7 @@ export const createEslintRule = (
   const linter = new Linter({ cwd: cwd() })
   const configs = trackRules(disableTypeInformation([config].flat()), disabledRules)
   const verify = createVerify(linter, configs, disabledRules)
+  const isLoop = createLoopDetection()
   return defineRule({
     query,
     run: (rootNode, { filePath }) => {
@@ -100,13 +115,28 @@ export const createEslintRule = (
           const text = `Rule "${ruleId}" may miss problems or report wrong ones: ${message}`
           registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'warning', text)
         }
+        const fixes = selectFixes(isLoop(filePath, source.text) ? [] : messages)
         for (const message of messages) {
           if (isUnmatchedFile(message)) continue
           // Biome can only point to the start of a token or comment.
           const position = !source.startsElement(message) && `at ${message.line}:${message.column}`
           const details = [message.ruleId, position].filter(Boolean).join(' ')
           const text = details ? `${message.message} (${details})` : message.message
-          registerDiagnostic(source.elementAt(message), toBiomeSeverity(message.severity), text)
+          const messageFixes = fixes.get(message)
+          const mutation = messageFixes && source.createFix(messageFixes)
+          registerDiagnostic(
+            source.elementAt(message),
+            toBiomeSeverity(message.severity),
+            text,
+            mutation && {
+              kind: 'safe',
+              message:
+                messageFixes.length > 1
+                  ? `Apply all ${messageFixes.length} ESLint fixes of this file.`
+                  : 'Apply the ESLint fix.',
+              mutation,
+            },
+          )
         }
       } finally {
         unfinishedFile = undefined
