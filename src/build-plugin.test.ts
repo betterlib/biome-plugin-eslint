@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -227,4 +227,75 @@ describe('formatResult', () => {
       /no-var -> suspicious\/noVar[\s\S]*ts\/typed[\s\S]*json\/empty[\s\S]*plugin: node:fs, node:os/,
     )
   })
+})
+
+it('gives the config the files and environment variables of the build', async () => {
+  const root = join(directory, 'environment 1')
+  const variables = {
+    LINT_LEVEL: 'warn',
+    NODE_ENV: 'development',
+    SEVERITY_PREFIX: 'prefix',
+    UNNAMED_VARIABLE: 'secret 1',
+  }
+  const previous = { ...process.env }
+  Object.assign(process.env, variables)
+  await writeFiles(root, {
+    '.env': 'TOKEN=secret 2',
+    '.gitignore': 'src/ignored.js\n',
+    'biome.json': JSON.stringify({ root: true, plugins: ['./eslint.js'] }),
+    'eslint.config.js': `
+      import { existsSync, readdirSync, readFileSync } from 'node:fs'
+      import { dirname, join } from 'node:path'
+      import { fileURLToPath } from 'node:url'
+      import { settings } from './config/settings.js'
+
+      const read = (path) => { try { return readFileSync(path, 'utf8') } catch (error) { return error.code } }
+      const ignores = read(fileURLToPath(new URL('.gitignore', import.meta.url))).split('\\n').filter(Boolean)
+      const { SEVERITY_PREFIX = 'none', UNSET_VARIABLE: unset } = process.env
+      const facts = [
+        SEVERITY_PREFIX,
+        read(join(dirname(fileURLToPath(import.meta.url)), 'missing.txt')),
+        existsSync(join(import.meta.dirname, 'src')),
+        existsSync(new URL('missing', import.meta.url)),
+        readdirSync(new URL('src', import.meta.url)).join(),
+        process.env.NODE_ENV,
+        unset,
+        settings.message,
+      ]
+      read(join(import.meta.dirname, '.env'))
+      const report = {
+        create: (context) => ({ Program: (node) => context.report({ node, message: facts.map(String).join(' ') }) }),
+      }
+      export default [
+        { ignores },
+        { plugins: { local: { rules: { report } } }, rules: { 'local/report': process.env['LINT_LEVEL'] } },
+      ]`,
+    'config/settings.js': `
+      import { readFileSync } from 'node:fs'
+      export const settings = JSON.parse(readFileSync(new URL('./settings.json', import.meta.url)))`,
+    'config/settings.json': JSON.stringify({ message: 'from settings' }),
+    'package.json': JSON.stringify({ type: 'module' }),
+    'src/a.js': 'f()\n',
+    'src/ignored.js': 'f()\n',
+  })
+  const outfile = join(root, 'eslint.js')
+  try {
+    await buildPlugin({ config: join(root, 'eslint.config.js'), outfile })
+    // Node.js does not run the config again.
+    await buildPlugin({ config: join(root, 'eslint.config.js'), outfile })
+  } finally {
+    process.env = previous
+  }
+
+  expect(await lintWithBiome(root)).toMatchObject([
+    {
+      message:
+        'prefix ENOENT true false a.js,ignored.js development undefined from settings (local/report)',
+      path: 'a.js',
+      severity: 'warning',
+    },
+  ])
+  const plugin = await readFile(outfile, 'utf8')
+  expect(plugin).not.toContain('secret 1')
+  expect(plugin).not.toContain('secret 2')
 })

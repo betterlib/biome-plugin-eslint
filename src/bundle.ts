@@ -1,19 +1,20 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { build, type Plugin } from 'esbuild'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
-import { esModules, toSourcePath } from './es-modules'
+import { esModules, findProjectModules, toSourcePath } from './es-modules'
 import { makeLargeFunctionsLazy } from './lazy-functions'
 import {
   babelInsteadOfHermes,
-  installedFiles,
   MODULE_LOCATION,
   missingPackages,
+  moduleLocations,
   nodeModules,
   RESOLVE_FUNCTION,
 } from './node-features'
 import { createOmittedRule } from './omit-disabled-rules'
+import type { FileRead } from './record-reads'
 import { removeTypeChecker } from './remove-type-checker'
 import { getRuntimePath } from './runtime-path'
 import { shallowRecursion } from './shallow-recursion'
@@ -31,6 +32,8 @@ type BundleOptions = {
   root?: string
   /** Core ESLint rules to include. Other names are ignored. */
   coreRules: string[]
+  /** What the config read when Node.js loaded it, by path. Calls for the same paths then work. */
+  reads?: Map<string, FileRead>
   /** Plugins that run before those of this package. */
   plugins?: Plugin[]
 }
@@ -193,6 +196,20 @@ const globals: Plugin = {
   },
 }
 
+/** Returns the environment variables that the files name, but not the others, which may be secrets. */
+const readNamedVariables = async (paths: string[]) => {
+  const sources = await Promise.all(paths.map((path) => readFile(path, 'utf8')))
+  const names = sources.flatMap((source) => [
+    ...Array.from(source.matchAll(/\benv\??\.([\w$]+)/g), ([, name]) => name),
+    ...Array.from(source.matchAll(/\benv(?:\?\.)?\[\s*['"`]([\w$]+)/g), ([, name]) => name),
+    // Matches `const { CI, NODE_ENV: mode = 'test' } = process.env`.
+    ...Array.from(source.matchAll(/\{([^{}]*)\}\s*=\s*(?:[\w$]+\.)*env\b/g), ([, names]) =>
+      names.split(',').map((name) => name.trim().replace(/[^\w$].*$/s, '')),
+    ).flat(),
+  ])
+  return Object.fromEntries(names.map((name) => [name, process.env[name]]))
+}
+
 // Finding large functions takes about a second. That only pays off for modules like TypeScript, of
 // which a linter runs a small part. A lower limit made linting slower, for the same memory.
 const LARGE_MODULE = 4_000_000
@@ -210,14 +227,26 @@ export const bundlePlugin = async ({
   outfile,
   root = '.',
   coreRules,
+  reads = new Map(),
   plugins = [],
 }: BundleOptions) => {
   const stdin = { contents, resolveDir }
+  const outputDirectory = dirname(resolve(outfile))
+  const projectModules = await findProjectModules(stdin)
   const unavailable = new Map<string, Set<string>>()
   const { metafile, outputFiles } = await build({
     bundle: true,
     define: {
       ...MODULE_LOCATION,
+      ESLINT_ENV: JSON.stringify(await readNamedVariables(projectModules.map(({ path }) => path))),
+      ESLINT_READS: JSON.stringify(
+        Object.fromEntries(
+          [...reads].map(([path, read]) => [
+            relative(outputDirectory, path).replaceAll('\\', '/'),
+            read,
+          ]),
+        ),
+      ),
       ESLINT_ROOT: JSON.stringify(root),
       'process.env.NODE_ENV': '"production"',
       'require.resolve': RESOLVE_FUNCTION,
@@ -233,7 +262,7 @@ export const bundlePlugin = async ({
     platform: 'browser',
     plugins: [
       ...plugins,
-      await esModules(stdin),
+      esModules(projectModules, outputDirectory),
       nodeModules((importer, id) => {
         const path = toSourcePath(importer)
         unavailable.set(path, (unavailable.get(path) ?? new Set()).add(id))
@@ -245,7 +274,7 @@ export const bundlePlugin = async ({
       onlyCoreRules(coreRules),
       coreRulesForPlugins,
       shallowRecursion,
-      installedFiles,
+      moduleLocations(outputDirectory),
       largeJson,
       globals,
     ],
