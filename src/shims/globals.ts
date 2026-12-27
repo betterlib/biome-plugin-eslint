@@ -3,17 +3,9 @@ import { breaksLazyGetters, definePropertyKeepingGetters } from './define-proper
 import { formatList } from './list-format'
 import process from './process'
 import { PatchedRegExp } from './regexp'
+import { structuredClone } from './structured-clone'
 import { Utf8Decoder, Utf8Encoder } from './text-encoding'
 import { createUnavailableError } from './unavailable'
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value instanceof Object && Object.getPrototypeOf(value) === Object.prototype
-
-const cloneValue = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(cloneValue)
-  if (!isPlainObject(value)) return value
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneValue(item)]))
-}
 
 const toHex = (code: number, width: number) => code.toString(16).toUpperCase().padStart(width, '0')
 
@@ -57,8 +49,7 @@ defineMissing(globalThis, {
   // Some packages keep a reference to the timers when they load.
   setInterval: unavailable('setInterval'),
   setTimeout: unavailable('setTimeout'),
-  // ESLint only clones rule options.
-  structuredClone: cloneValue,
+  structuredClone,
   unescape: (text: string) =>
     String(text).replace(/%u([\da-f]{4})|%([\da-f]{2})/gi, (_, unicode, byte) =>
       String.fromCharCode(Number.parseInt(unicode ?? byte, 16)),
