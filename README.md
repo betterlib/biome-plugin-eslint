@@ -60,6 +60,12 @@ The command lists the rules it leaves out:
 - Rules that need type information, which Biome does not provide to plugins.
 - Rules that only apply to other files, such as JSON, CSS or Markdown. Biome only passes JavaScript and TypeScript to plugins, and does not run ESLint processors.
 
+## Fixes
+
+`biome lint --write` and editors apply the fixes of ESLint rules, as `eslint --fix` does. All of them count as safe fixes in Biome.
+
+If a file has more than 10 problems with a fix, the fix of the first one fixes the whole file, because Biome checks the file again after each fix.
+
 ## Compatibility
 
 The [compatibility table](./docs/compatibility.md) shows how the rules of popular ESLint plugins behave inside Biome compared with Node.js.
@@ -84,7 +90,8 @@ With a small plugin on a PC with 12 CPUs, 4 threads used 0.4 GB instead of 1.1 G
 
 ## Limitations
 
-- Fixes are not applied.
+- Suggestions of ESLint rules are not offered, only fixes.
+- A file without any code, such as one with only comments, is not fixed.
 - Biome can only point to a whole token or comment. If ESLint reports a place inside one, the message ends with the exact position, such as `(regexp/no-dupe-disjunctions at 12:34)`.
 - Linting is several times slower than running ESLint in Node.js, because Biome's JavaScript engine has no JIT compiler. Leaving rules to Biome shortens the run.
 - Rules that need Node.js do not work, for example when they read files of your project with `node:fs` or look for imported files like `import-x/no-unresolved`. Biome then reports an error for the rule, or a warning if the rule continues without the missing feature and may be incomplete or wrong. If you do not need the rule, turn it off in your ESLint config. The command lists the packages that import such modules. `node:path`, `node:process` and parts of `node:assert`, `node:module`, `node:net`, `node:os`, `node:url` and `node:util` work.
