@@ -38,7 +38,9 @@ try {
     })
     if (!values.quiet) console.log(formatResult(result))
     if (!hasEnabledRules(result)) {
-      console.warn('Warning: The ESLint config enables no rules, so the plugin reports nothing.')
+      console.warn(
+        'Warning: The ESLint config enables no rules for JavaScript or TypeScript, so the plugin reports nothing.',
+      )
     }
   }
 } catch (error) {

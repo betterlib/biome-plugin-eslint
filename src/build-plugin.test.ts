@@ -86,6 +86,7 @@ describe.concurrent('buildPlugin', () => {
       nodeModules: expect.objectContaining({
         [join(root, 'eslint.config.cjs')]: ['node:fs'],
       }),
+      otherFileRules: [],
       outfile: join(root, 'plugins/eslint.js'),
       rules: ['id-length', 'local/reads-file', 'promise/param-names'],
       typeAwareRules: ['local/typed'],
@@ -207,6 +208,7 @@ describe('formatResult', () => {
     const base = {
       biomeRules: {},
       nodeModules: {},
+      otherFileRules: [],
       outfile: 'out.js',
       rules: ['a'],
       typeAwareRules: [],
@@ -218,8 +220,11 @@ describe('formatResult', () => {
         ...base,
         biomeRules: { 'no-var': 'suspicious/noVar' },
         nodeModules: { plugin: ['node:fs', 'node:os'] },
+        otherFileRules: ['json/empty'],
         typeAwareRules: ['ts/typed'],
       }),
-    ).toMatch(/no-var -> suspicious\/noVar[\s\S]*ts\/typed[\s\S]*plugin: node:fs, node:os/)
+    ).toMatch(
+      /no-var -> suspicious\/noVar[\s\S]*ts\/typed[\s\S]*json\/empty[\s\S]*plugin: node:fs, node:os/,
+    )
   })
 })

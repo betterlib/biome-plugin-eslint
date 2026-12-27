@@ -20,6 +20,31 @@ const collectTypeAwareRules = (config: Linter.Config[]) =>
     ),
   )
 
+// Biome also passes the scripts inside the files of these frameworks to plugins.
+const SCRIPT_EXTENSIONS = /^(?:[cm]?[jt]s|[jt]sx|astro|mdx|svelte|vue)$/
+
+// Processors give the code blocks of `a.md` names like `a.md/0.js`, but Biome does not run them.
+const isInsideOtherFile = (pattern: string) =>
+  pattern
+    .split('/')
+    .slice(0, -1)
+    .some((segment) => /^\*\.\w+$/.test(segment))
+
+const canMatchScript = (pattern: string) => {
+  if (pattern.startsWith('!')) return true
+  if (isInsideOtherFile(pattern)) return false
+  const [, extension, extensions] = /\.(?:(\w+)|\{([\w,]+)\})$/.exec(pattern) ?? []
+  const names = extensions?.split(',') ?? (extension ? [extension] : [])
+  return names.length === 0 || names.some((name) => SCRIPT_EXTENSIONS.test(name))
+}
+
+const appliesToScripts = ({ files, language }: Linter.Config) =>
+  (language === undefined || language === 'js/js') &&
+  (files === undefined ||
+    files.some((patterns) =>
+      [patterns].flat().every((pattern) => typeof pattern !== 'string' || canMatchScript(pattern)),
+    ))
+
 /** Lists the rules that any object of a flat config enables. */
 export const listEnabledRules = (config: Linter.Config[]) =>
   [
@@ -37,7 +62,7 @@ export const listEnabledRules = (config: Linter.Config[]) =>
  * `biomeEquivalents` maps ESLint rules to the Biome rules that replace them.
  */
 export const classifyRules = (config: Linter.Config[], biomeEquivalents: Map<string, string>) => {
-  const ids = listEnabledRules(config)
+  const ids = listEnabledRules(config.filter(appliesToScripts))
   const typeAware = collectTypeAwareRules(config)
 
   return {
@@ -52,5 +77,7 @@ export const classifyRules = (config: Linter.Config[], biomeEquivalents: Map<str
     ),
     /** Rules that cannot run because Biome has no type information for plugins. */
     typeAwareRules: ids.filter((id) => !biomeEquivalents.has(id) && typeAware.has(id)),
+    /** Rules that only apply to files that Biome does not pass to plugins, such as JSON or CSS. */
+    otherFileRules: listEnabledRules(config).filter((id) => !ids.includes(id)),
   }
 }
