@@ -11,7 +11,10 @@ export const toSourcePath = (path: string) =>
 
 /** Lists the modules of the project that `stdin` imports, without those of packages. */
 export const findProjectModules = async (stdin: StdinOptions) => {
+  const directory = process.cwd()
   const { metafile } = await build({
+    // esbuild otherwise keeps using the directory in which it was loaded.
+    absWorkingDir: directory,
     bundle: true,
     format: 'esm',
     logLevel: 'silent',
@@ -23,7 +26,7 @@ export const findProjectModules = async (stdin: StdinOptions) => {
   })
   return Object.entries(metafile.inputs)
     .filter(([path]) => path !== '<stdin>')
-    .map(([path, { format }]) => ({ format, path: resolvePath(path) }))
+    .map(([path, { format }]) => ({ format, path: resolvePath(directory, path) }))
 }
 
 type ProjectModule = Awaited<ReturnType<typeof findProjectModules>>[number]
