@@ -16,21 +16,6 @@ type EslintRuleOptions = {
 const isUnmatchedFile = ({ ruleId, fatal, line }: Linter.LintMessage) =>
   ruleId === null && !fatal && line === 0
 
-const disableRules = (config: Linter.Config[], rules: string[]): Linter.Config[] => [
-  ...config,
-  {
-    // Directives for the disabled rules would otherwise be reported as unused.
-    linterOptions: {
-      reportUnusedDisableDirectives: 'off',
-      // ESLint versions without this option reject it, so only override it where it is in use.
-      ...(config.some(({ linterOptions }) => linterOptions?.reportUnusedInlineConfigs) && {
-        reportUnusedInlineConfigs: 'off',
-      }),
-    },
-    rules: Object.fromEntries(rules.map((id) => [id, 'off'])),
-  },
-]
-
 // Parsers read the whole project to provide type information, which cannot work inside Biome. The
 // options are those that typescript-eslint sets in its `disableTypeChecked` config.
 const disableTypeInformation = (config: Linter.Config[]): Linter.Config[] =>
@@ -57,13 +42,17 @@ type ConfigArrayLinter = {
 }
 
 /**
- * Returns `linter.verify()` for a fixed config, without the rules that fail.
+ * Returns `linter.verify()` for a fixed config, without the disabled rules and those that fail.
+ *
+ * ESLint does not report comments for rules that the filter leaves out as unused, but does so for
+ * rules that a config turns off.
  *
  * ESLint merges and validates a plain config again on every call, but uses a config array that it
  * has already prepared as is. This keeps the one from the first call. If ESLint renames the method
  * that receives it, linting is slower but reports the same.
  */
-const createVerify = (linter: Linter, configs: Linter.Config[]) => {
+const createVerify = (linter: Linter, configs: Linter.Config[], disabledRules: string[]) => {
+  const disabled = new Set(disabledRules)
   let activeConfigs = configs
   const internals = linter as ConfigArrayLinter
   const verifyWithConfigArray = internals._verifyWithFlatConfigArray
@@ -74,7 +63,8 @@ const createVerify = (linter: Linter, configs: Linter.Config[]) => {
     }
   }
   return (text: string, filename: string) =>
-    skipFailingRules((ruleFilter) => {
+    skipFailingRules((isWorking) => {
+      const ruleFilter = (rule: { ruleId: string }) => !disabled.has(rule.ruleId) && isWorking(rule)
       // `ruleFilter` is missing from ESLint's types for `verify()`.
       const options = { filename, ruleFilter }
       return linter.verify(text, activeConfigs, options)
@@ -91,11 +81,8 @@ export const createEslintRule = (
   { disabledRules = [] }: EslintRuleOptions = {},
 ) => {
   const linter = new Linter({ cwd: cwd() })
-  const configs = trackRules(disableTypeInformation([config].flat()))
-  const verify = createVerify(
-    linter,
-    disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs,
-  )
+  const configs = trackRules(disableTypeInformation([config].flat()), disabledRules)
+  const verify = createVerify(linter, configs, disabledRules)
   return defineRule({
     query,
     run: (rootNode, { filePath }) => {

@@ -45,11 +45,20 @@ const trackRule = (ruleId: string, rule: Rule.RuleModule) =>
     },
   })
 
+// ESLint validates the options of every rule in the config, even if a filter leaves the rule out.
+const disabledRule: Rule.RuleModule = { meta: { schema: false }, create: () => ({}) }
+
 /**
  * Records which rule of a plugin runs and which rules throw. The messages of a run in which a rule
  * threw are not reliable, because plugins may run several rules in the listeners of one of them.
+ *
+ * Replaces `disabledRules` with rules that do nothing.
  */
-export const trackRules = (configs: Linter.Config[]): Linter.Config[] => {
+export const trackRules = (
+  configs: Linter.Config[],
+  disabledRules: string[] = [],
+): Linter.Config[] => {
+  const disabled = new Set(disabledRules)
   const ruleIds = new Set(configs.flatMap(({ rules }) => Object.keys(rules ?? {})))
   // ESLint rejects configs that define a plugin name with different objects.
   const trackedPlugins = new Map<string, Map<ESLint.Plugin, ESLint.Plugin>>()
@@ -60,13 +69,12 @@ export const trackRules = (configs: Linter.Config[]): Linter.Config[] => {
     if (existing) return existing
     const rules = plugin.rules ?? {}
     const names = Object.keys(rules).filter((name) => ruleIds.has(`${namespace}/${name}`))
+    const replaceRule = (name: string) => {
+      const ruleId = `${namespace}/${name}`
+      return disabled.has(ruleId) ? disabledRule : trackRule(ruleId, rules[name])
+    }
     const copy = copyWith(plugin, {
-      rules: copyWith(
-        rules,
-        Object.fromEntries(
-          names.map((name) => [name, trackRule(`${namespace}/${name}`, rules[name])]),
-        ),
-      ),
+      rules: copyWith(rules, Object.fromEntries(names.map((name) => [name, replaceRule(name)]))),
     })
     tracked.set(plugin, copy)
     return copy
