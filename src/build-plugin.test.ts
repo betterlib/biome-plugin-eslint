@@ -167,6 +167,34 @@ describe.concurrent('buildPlugin', () => {
     },
   )
 
+  it.each([
+    ['a promise', 'Promise.resolve([{ plugins }, { rules }])'],
+    ['an array with a promise', '[{ plugins }, Promise.resolve({ rules })]'],
+  ])('waits for a config that exports %s', async (name, config) => {
+    const root = join(directory, name.replaceAll(' ', '-'))
+    await writeFiles(root, {
+      'biome.json': JSON.stringify({ root: true, plugins: ['./biome-eslint.js'] }),
+      'eslint.config.mjs': `
+      const report = {
+        create: (context) => ({ Program: (node) => context.report({ node, message: 'works' }) }),
+      }
+      const plugins = { local: { rules: { report } } }
+      const rules = { 'local/report': 'error' }
+      export default ${config}`,
+      'src/a.js': 'a\n',
+    })
+
+    const result = await buildPlugin({
+      config: join(root, 'eslint.config.mjs'),
+      outfile: join(root, 'biome-eslint.js'),
+    })
+
+    expect(result.rules).toEqual(['local/report'])
+    expect((await lintWithBiome(root)).map(({ message }) => message)).toEqual([
+      'works (local/report)',
+    ])
+  })
+
   it('reports an ESLint config that does not exist', async () => {
     await expect(buildPlugin({ config: join(directory, 'missing.js') })).rejects.toThrow(
       'missing.js',

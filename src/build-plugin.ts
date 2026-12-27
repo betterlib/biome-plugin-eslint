@@ -25,11 +25,16 @@ const findConfig = () => {
   return path
 }
 
+type MaybePromise<T> = T | Promise<T>
+
+type ConfigModule = {
+  default: MaybePromise<Linter.Config | MaybePromise<Linter.Config>[]>
+}
+
+// ESLint waits for a promise of the whole config and for promises in its array.
 const loadConfig = async (path: string) => {
-  const { default: config }: { default: Linter.Config | Linter.Config[] } = await import(
-    pathToFileURL(path).href
-  )
-  return [config].flat()
+  const { default: config }: ConfigModule = await import(pathToFileURL(path).href)
+  return Promise.all([await config].flat())
 }
 
 /**
@@ -60,7 +65,8 @@ export const buildPlugin = async ({
     contents: `
       import config from ${JSON.stringify(configPath)}
       import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}
-      export const eslint = createEslintRule(config, ${JSON.stringify({ disabledRules })})`,
+      const configs = await Promise.all([await config].flat())
+      export const eslint = createEslintRule(configs, ${JSON.stringify({ disabledRules })})`,
     coreRules: classified.rules,
     outfile: resolve(outfile),
     plugins: [omitDisabledRules(eslintConfig, classified.rules)],

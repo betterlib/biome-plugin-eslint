@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { parseArgs } from 'node:util'
-import { buildPlugin } from './build-plugin'
+import { type BuildPluginResult, buildPlugin } from './build-plugin'
 import { formatResult } from './format-result'
 
 const help = `Usage: biome-plugin-eslint [options]
@@ -12,8 +12,11 @@ Options:
   -c, --config <path>      ESLint config to use (default: eslint.config.*)
   -o, --out-file <path>    Plugin file to write (default: biome-eslint.js)
       --keep-biome-rules   Also run the ESLint rules that Biome implements itself
-      --quiet              Print only errors
+      --quiet              Print only warnings and errors
   -h, --help               Show this help`
+
+const hasEnabledRules = ({ biomeRules, rules, typeAwareRules }: BuildPluginResult) =>
+  [...rules, ...typeAwareRules, ...Object.keys(biomeRules)].length > 0
 
 try {
   const { values } = parseArgs({
@@ -34,6 +37,9 @@ try {
       outfile: values['out-file'],
     })
     if (!values.quiet) console.log(formatResult(result))
+    if (!hasEnabledRules(result)) {
+      console.warn('Warning: The ESLint config enables no rules, so the plugin reports nothing.')
+    }
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
