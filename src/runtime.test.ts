@@ -245,6 +245,49 @@ describe.concurrent('speed', () => {
   })
 })
 
+describe.concurrent('recursion limit', () => {
+  const createDeepProject = (name: string, files: Record<string, string>) =>
+    createProject(
+      name,
+      `export const eslint = createEslintRule({
+        languageOptions: { globals: { a: false } },
+        rules: { 'no-undef': 'error' },
+      })`,
+      files,
+    )
+
+  it('checks files with long expressions', async () => {
+    const files = {
+      'calls.js': `a${'.b(() => missing)'.repeat(150)}\n`,
+      'operators.js': `a(${Array(350).fill('a').join(' + ')} + missing)\n`,
+    }
+    const root = await createDeepProject('long', files)
+
+    const diagnostics = await lintWithBiome(root)
+
+    expect(diagnostics.filter(({ message }) => !message.startsWith("'missing'"))).toEqual([])
+    expect(diagnostics.filter(({ path }) => path === 'calls.js')).toHaveLength(150)
+    expect(diagnostics.filter(({ path }) => path === 'operators.js')).toHaveLength(1)
+  })
+
+  it('explains why a file was not checked, and checks the others', async () => {
+    const root = await createDeepProject('deep', {
+      'a-deep.js': `${'a(() => { '.repeat(60)}${'})'.repeat(60)}\n`,
+      'b.js': 'missing\n',
+    })
+
+    const messages = (await lintWithBiome(root)).map(
+      ({ path, message }) => `${path} ${message.split('\n')[0]}`,
+    )
+
+    expect(messages.sort()).toEqual([
+      expect.stringContaining('a-deep.js ESLint did not check this file'),
+      expect.stringContaining('a-deep.js Rule eslint errored: RuntimeLimitError'),
+      "b.js 'missing' is not defined. (no-undef)",
+    ])
+  })
+})
+
 describe.concurrent('eslint-plugin-promise', () => {
   const rules = Object.fromEntries(
     Object.keys(promise.rules ?? {}).map((name) => [`promise/${name}`, 'error' as const]),

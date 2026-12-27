@@ -65,6 +65,7 @@ export const buildPlugin = async ({
     contents: `
       import config from ${JSON.stringify(configPath)}
       import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}
+      export { eslintLimit } from ${JSON.stringify(getRuntimePath('runtime'))}
       const configs = await Promise.all([await config].flat())
       export const eslint = createEslintRule(configs, ${JSON.stringify({ disabledRules })})`,
     coreRules: classified.rules,

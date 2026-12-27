@@ -81,6 +81,10 @@ const createVerify = (linter: Linter, configs: Linter.Config[]) => {
     })
 }
 
+const query = ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE')
+
+let unfinishedFile: string | undefined
+
 /** Creates a Biome lint rule that runs ESLint with a flat config. */
 export const createEslintRule = (
   config: Linter.Config | Linter.Config[],
@@ -93,25 +97,47 @@ export const createEslintRule = (
     disabledRules.length > 0 ? disableRules(configs, disabledRules) : configs,
   )
   return defineRule({
-    query: ast('JS_MODULE', 'JS_SCRIPT', 'TS_DECLARATION_MODULE'),
+    query,
     run: (rootNode, { filePath }) => {
-      const source = restoreSource(rootNode)
-      // `node:path` and `process.cwd()` use slashes here, so rules expect them in the file name too.
-      const { failures, limitations, messages } = verify(source.text, normalize(filePath))
-      for (const [ruleId, error] of failures) {
-        const reason = error instanceof Error ? error.message : error
-        const text = `Rule "${ruleId}" failed: ${reason}`
-        registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'error', text)
-      }
-      for (const [ruleId, { message }] of limitations) {
-        const text = `Rule "${ruleId}" may miss problems or report wrong ones: ${message}`
-        registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'warning', text)
-      }
-      for (const message of messages) {
-        if (isUnmatchedFile(message)) continue
-        const text = message.ruleId ? `${message.message} (${message.ruleId})` : message.message
-        registerDiagnostic(source.elementAt(message), toBiomeSeverity(message.severity), text)
+      unfinishedFile = filePath
+      try {
+        const source = restoreSource(rootNode)
+        // `node:path` and `process.cwd()` use slashes here, so rules expect them in the file name too.
+        const { failures, limitations, messages } = verify(source.text, normalize(filePath))
+        for (const [ruleId, error] of failures) {
+          const reason = error instanceof Error ? error.message : error
+          const text = `Rule "${ruleId}" failed: ${reason}`
+          registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'error', text)
+        }
+        for (const [ruleId, { message }] of limitations) {
+          const text = `Rule "${ruleId}" may miss problems or report wrong ones: ${message}`
+          registerDiagnostic(source.elementAt({ line: 1, column: 1 }), 'warning', text)
+        }
+        for (const message of messages) {
+          if (isUnmatchedFile(message)) continue
+          const text = message.ruleId ? `${message.message} (${message.ruleId})` : message.message
+          registerDiagnostic(source.elementAt(message), toBiomeSeverity(message.severity), text)
+        }
+      } finally {
+        unfinishedFile = undefined
       }
     },
   })
 }
+
+/**
+ * Explains why ESLint did not finish a file. Biome's JavaScript engine stops a rule that reaches its
+ * recursion limit without running `catch` or `finally`, so only another rule can report it.
+ *
+ * Biome runs rules in the order of their export names, so export this one after the ESLint rule.
+ */
+export const eslintLimit = defineRule({
+  query,
+  run: (rootNode, { filePath }) => {
+    if (unfinishedFile !== filePath) return
+    unfinishedFile = undefined
+    const text =
+      'ESLint did not check this file, because its code is nested too deeply or contains a very long expression for the JavaScript engine of Biome.'
+    registerDiagnostic(rootNode, 'error', text)
+  },
+})
