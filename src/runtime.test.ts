@@ -134,6 +134,36 @@ describe.concurrent('diagnostics', () => {
   })
 })
 
+describe.concurrent('disabled rules', () => {
+  it('only reports unused comments that name none of them', async () => {
+    const root = await createProject(
+      'disabled',
+      `
+      const never = { create: () => ({}) }
+      const strict = { ...never, meta: { schema: [{ type: 'array' }] } }
+      export const eslint = createEslintRule({
+        linterOptions: { reportUnusedDisableDirectives: 'warn' },
+        plugins: { test: { rules: { never, strict } } },
+        rules: { 'no-undef': 'error', 'no-var': 'error', 'test/never': 'error', 'test/strict': 'error' },
+      }, { disabledRules: ['no-var', 'test/strict'] })`,
+      {
+        'a.js': [
+          'var a = 1 // eslint-disable-line no-var',
+          'let b = 1 // eslint-disable-line test/strict, no-undef',
+          'let c = 1 // eslint-disable-line test/never',
+          'let d = 1 // eslint-disable-line',
+          'missing // eslint-disable-line no-undef',
+        ].join('\n'),
+      },
+    )
+
+    expect((await lintWithBiome(root)).map(({ start, message }) => [start, message])).toEqual([
+      ['2:11', "Unused eslint-disable directive (no problems were reported from 'no-undef')."],
+      ['3:11', "Unused eslint-disable directive (no problems were reported from 'test/never')."],
+    ])
+  })
+})
+
 describe.concurrent('failing rules', () => {
   it('reports each one and keeps the diagnostics of the others', async () => {
     const root = await createProject(
