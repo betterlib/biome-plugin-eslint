@@ -51,6 +51,7 @@ The command lists the rules it leaves out:
 
 - Rules that Biome implements itself. Enable them in your Biome config, or pass `--keep-biome-rules` to run them in ESLint. Their ESLint options do not carry over, so set the options in your Biome config too. `biome migrate eslint` converts some of them.
 - Rules that need type information, which Biome does not provide to plugins.
+- Rules that only apply to other files, such as JSON, CSS or Markdown. Biome only passes JavaScript and TypeScript to plugins, and does not run ESLint processors.
 
 ## Compatibility
 

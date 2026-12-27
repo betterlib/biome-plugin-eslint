@@ -40,8 +40,8 @@ const loadConfig = async (path: string) => {
 /**
  * Builds a Biome plugin that runs the rules of an ESLint flat config.
  *
- * Rules that Biome implements itself and rules that need type information are left out. The result
- * lists them, along with the Node.js modules that bundled packages import, because calls to those
+ * Rules that Biome implements itself, rules that need type information and rules for other languages
+ * are left out. The result lists them, along with the Node.js modules that bundled packages import, because calls to those
  * fail inside Biome.
  *
  * @example
@@ -59,7 +59,11 @@ export const buildPlugin = async ({
     eslintConfig,
     keepBiomeRules ? new Map() : await findBiomeEquivalents(eslintConfig),
   )
-  const disabledRules = [...Object.keys(classified.biomeRules), ...classified.typeAwareRules]
+  const disabledRules = [
+    ...Object.keys(classified.biomeRules),
+    ...classified.typeAwareRules,
+    ...classified.otherFileRules,
+  ]
 
   const nodeModules = await bundlePlugin({
     contents: `

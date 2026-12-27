@@ -72,7 +72,9 @@ it('warns with --quiet about a config that enables no rules', async () => {
     errors: [],
     exitCode: undefined,
     output: [],
-    warnings: ['Warning: The ESLint config enables no rules, so the plugin reports nothing.'],
+    warnings: [
+      'Warning: The ESLint config enables no rules for JavaScript or TypeScript, so the plugin reports nothing.',
+    ],
   })
 })
 
