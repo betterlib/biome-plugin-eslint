@@ -195,6 +195,38 @@ describe.concurrent('buildPlugin', () => {
     ])
   })
 
+  it('uses the files of a package that need neither a browser nor Node.js', async () => {
+    const root = join(directory, 'worker')
+    const createPlugin = (message: string) => `
+      const message = ${message}
+      export const rules = {
+        report: { create: (context) => ({ Program: (node) => context.report({ node, message }) }) },
+      }`
+    await writeFiles(root, {
+      'biome.json': JSON.stringify({ root: true, plugins: ['./biome-eslint.js'] }),
+      'eslint.config.mjs': `
+        import * as plugin from 'plugin'
+        export default [{ plugins: { plugin }, rules: { 'plugin/report': 'error' } }]`,
+      'node_modules/plugin/package.json': JSON.stringify({
+        exports: { worker: './worker.js', browser: './browser.js', default: './node.js' },
+        type: 'module',
+      }),
+      'node_modules/plugin/browser.js': createPlugin('document.title'),
+      'node_modules/plugin/node.js': createPlugin('process.version'),
+      'node_modules/plugin/worker.js': createPlugin("'worker'"),
+      'src/a.js': 'a\n',
+    })
+
+    await buildPlugin({
+      config: join(root, 'eslint.config.mjs'),
+      outfile: join(root, 'biome-eslint.js'),
+    })
+
+    expect((await lintWithBiome(root)).map(({ message }) => message)).toEqual([
+      'worker (plugin/report)',
+    ])
+  })
+
   it('reports an ESLint config that does not exist', async () => {
     await expect(buildPlugin({ config: join(directory, 'missing.js') })).rejects.toThrow(
       'missing.js',

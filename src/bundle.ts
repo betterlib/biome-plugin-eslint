@@ -216,6 +216,8 @@ export const bundlePlugin = async ({
   const unavailable = new Map<string, Set<string>>()
   const { metafile, outputFiles } = await build({
     bundle: true,
+    // Biome's engine has no `document`. Packages list the files for workers before those for browsers.
+    conditions: ['worker', 'module'],
     define: {
       ...MODULE_LOCATION,
       ESLINT_ROOT: JSON.stringify(root),
