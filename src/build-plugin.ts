@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { Linter } from 'eslint'
 import { findBiomeEquivalents } from './biome-equivalents'
 import { bundlePlugin } from './bundle'
-import { classifyRules, listEnabledRules } from './classify-rules'
+import { classifyRules } from './classify-rules'
 import { omitDisabledRules } from './omit-disabled-rules'
 import { getRuntimePath } from './runtime-path'
 
@@ -57,7 +57,7 @@ export const buildPlugin = async ({
   const eslintConfig = await loadConfig(configPath)
   const classified = classifyRules(
     eslintConfig,
-    keepBiomeRules ? new Map() : await findBiomeEquivalents(listEnabledRules(eslintConfig)),
+    keepBiomeRules ? new Map() : await findBiomeEquivalents(eslintConfig),
   )
   const disabledRules = [...Object.keys(classified.biomeRules), ...classified.typeAwareRules]
 
