@@ -78,6 +78,7 @@ With a small plugin on a PC with 12 CPUs, 4 threads used 0.4 GB instead of 1.1 G
 ## Limitations
 
 - Fixes are not applied.
+- Biome can only point to a whole token or comment. If ESLint reports a place inside one, the message ends with the exact position, such as `(regexp/no-dupe-disjunctions at 12:34)`.
 - Linting is several times slower than running ESLint in Node.js, because Biome's JavaScript engine has no JIT compiler. Leaving rules to Biome shortens the run.
 - Rules that need Node.js do not work, for example when they read files of your project with `node:fs` or look for imported files like `import-x/no-unresolved`. Biome then reports an error for the rule, or a warning if the rule continues without the missing feature and may be incomplete or wrong. If you do not need the rule, turn it off in your ESLint config. The command lists the packages that import such modules. `node:path`, `node:process` and parts of `node:assert`, `node:module`, `node:net`, `node:os`, `node:url` and `node:util` work.
 - Rules that sort text use the English order, whatever the language of your system. A rule fails if it asks for the order of a language that sorts differently, such as Swedish.

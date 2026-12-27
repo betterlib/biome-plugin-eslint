@@ -107,6 +107,30 @@ describe.concurrent('diagnostics', () => {
     ])
   })
 
+  it('adds the position to the message if Biome cannot point to it', async () => {
+    const root = await createProject(
+      'position',
+      `
+      const report = {
+        create: (context) => ({
+          Literal: ({ loc }) => context.report({
+            loc: { line: loc.start.line, column: loc.start.column + 3 },
+            message: 'inside',
+          }),
+        }),
+      }
+      export const eslint = createEslintRule({
+        plugins: { test: { rules: { report } } },
+        rules: { 'test/report': 'warn' },
+      })`,
+      { 'a.js': "\ncall('\u{1F600}text')\n" },
+    )
+
+    expect((await lintWithBiome(root)).map(({ message, start }) => [message, start])).toEqual([
+      ['inside (test/report at 2:9)', '2:6'],
+    ])
+  })
+
   it('applies files and ignores relative to the plugin, and eslint-disable comments', async () => {
     const root = await createProject(
       'config',

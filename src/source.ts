@@ -85,14 +85,20 @@ export const restoreSource = (root: JsAstNode) => {
     return lineStarts[Math.min(Math.max(line, 1), lineStarts.length) - 1] + Math.max(column, 1) - 1
   }
 
-  /** Returns the node that spans exactly `location`, or else the token or trivia at its start. */
-  const elementAt = ({ line, column, endLine, endColumn }: SourceLocation) => {
+  const startsElement = ({ line, column }: SourceLocation) => {
     const start = toOffset(line, column)
-    const { start: segmentStart, element } = findSegment(getSegments(), start)
-    if ('isComment' in element || segmentStart !== start) return element
+    return findSegment(getSegments(), start).start === start
+  }
+
+  /** Returns the node that spans exactly `location`, or else the token or trivia at its start. */
+  const elementAt = (location: SourceLocation) => {
+    const { line, column, endLine, endColumn } = location
+    const start = toOffset(line, column)
+    const { element } = findSegment(getSegments(), start)
+    if ('isComment' in element || !startsElement(location)) return element
     if (endLine === undefined || endColumn === undefined) return element
     return findAncestorWithText(element, text.slice(start, toOffset(endLine, endColumn))) ?? element
   }
 
-  return { text, elementAt }
+  return { text, elementAt, startsElement }
 }
