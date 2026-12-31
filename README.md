@@ -86,7 +86,14 @@ Biome passes only the scripts of `.vue`, `.svelte` and `.astro` files to plugins
 
 Files that contain only a script, such as `.svelte.js`, are checked completely.
 
-Parsers and plugins for these files, such as `vue-eslint-parser` and `eslint-plugin-vue`, do not work, because they need the whole file. With `vue-eslint-parser`, ESLint reports nothing for `.vue` files.
+The configs of `eslint-plugin-vue`, `eslint-plugin-svelte` and `eslint-plugin-astro` work, but their rules only see the script:
+
+- Rules about templates and styles report nothing.
+- Rules that need to know about `<script setup>`, such as those about `defineProps()`, report nothing.
+- The rules of `eslint-plugin-astro` report nothing. Other rules check the scripts of `.astro` files.
+- `eslint-plugin-svelte` cannot read `package.json` to detect SvelteKit, so Biome shows a warning that its rules may miss problems. It also does not read `svelte.config.js` by itself. Import that file in your ESLint config and pass it as `parserOptions.svelteConfig`.
+
+For scripts in TypeScript, set `parserOptions.parser` to the parser of typescript-eslint, as in Node.js.
 
 ## Memory
 

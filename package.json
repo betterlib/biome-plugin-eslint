@@ -72,14 +72,19 @@
     "@biomejs/runtime": "2.6.12",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
+    "astro-eslint-parser": "^3.2.0",
     "eslint": "^10.17.0",
     "eslint-plugin-promise": "^7.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-svelte": "^3.25.0",
+    "eslint-plugin-vue": "^10.14.0",
     "pidusage": "^4.1.1",
     "semver": "^7.8.6",
+    "svelte": "^5.64.0",
     "tsdown": "^0.23.13",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "vue-eslint-parser": "^10.5.1"
   }
 }

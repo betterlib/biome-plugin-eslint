@@ -121,6 +121,12 @@ const isNativeBinding = async (path: string, source: string) => {
 export const missingPackages: Plugin = {
   name: 'missing-packages',
   setup: ({ onLoad, onResolve, resolve }) => {
+    // eslint-plugin-vue only uses TypeScript to read types, but it would make up most of the bundle.
+    onResolve({ filter: /^typescript$/ }, ({ importer }) =>
+      parsePackagePath(importer)?.name === 'eslint-plugin-vue'
+        ? { namespace: 'missing-package', path: UNAVAILABLE_TYPESCRIPT }
+        : undefined,
+    )
     onResolve({ filter: /^[^./]/ }, async ({ path, ...options }) => {
       if (isAbsolute(path) || options.pluginData === missingPackages) return undefined
       const { importer, kind, namespace, resolveDir } = options

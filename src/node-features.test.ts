@@ -66,6 +66,18 @@ const fixture = {
   }),
   'node_modules/native/main.cjs': 'exports.Resolver = class {}',
   'node_modules/native/browser.js': `export * from 'native-wasm32'`,
+  'node_modules/native-binding/package.json': JSON.stringify({ main: 'index.js', napi: {} }),
+  'node_modules/native-binding/index.js': `
+    try {
+      module.exports = require('./binding.node')
+    } catch {
+      if (!process.versions.node) throw new Error('Cannot find native binding.')
+      module.exports.parse = () => {}
+    }`,
+  'node_modules/extends-files/package.json': '{}',
+  'node_modules/extends-files/index.js': `
+    exports.base = () => [require.resolve('./base'), require.resolve('./missing')]`,
+  'node_modules/extends-files/base.js': '',
   'addon.node': '',
   'data.json': JSON.stringify({ from: 'data.json' }),
   'large.json': JSON.stringify({ 'a-b': 'x'.repeat(10_000) }),
@@ -85,12 +97,17 @@ const fixture = {
     import { ESLint, Linter, SourceCode } from 'eslint'
     import { builtinRules } from 'eslint/use-at-your-own-risk'
     import globals from 'globals'
+    import { base } from 'extends-files'
+    import fs from 'node:fs'
     import { Resolver } from 'native'
+    import { parse } from 'native-binding'
     import * as ownFiles from 'own-files/lib/index.js'
     import common from './common.cjs'
     import large from './large.json' with { type: 'json' }
 
     const load = createRequire(import.meta.url)
+    const loadedModules = Object.keys(createRequire(import.meta.url).cache ?? {})
+    const { readFile } = fs.promises
     class CustomESLint extends ESLint {}
     class CustomSourceCode extends SourceCode {}
 
@@ -112,7 +129,7 @@ const fixture = {
       resolvedDirectory: () => path.resolve(cwd()) === cwd(),
       filename: ({ filename }) => path.relative(cwd(), filename).split(path.sep),
       filenameInDirectory: ({ filename }) => filename.startsWith(cwd() + path.sep),
-      looksLikeNode: () => [typeof process.nextTick, typeof process.versions.node],
+      looksLikeNode: () => [typeof process.nextTick, Boolean(process.versions.node)],
       assertPasses: () => [assert(1), assert.equal(1, '1'), strictAssert.equal(1, 1)].length,
       assertFails: () => assert(false, 'custom message'),
       looseAssertFails: () => assert.equal(1, 2),
@@ -120,6 +137,10 @@ const fixture = {
       builtins: () => ['fs', 'node:fs', 'node:test', 'test', 'eslint'].map((name) => isBuiltin(name)),
       ownFiles: () => [ownFiles.version, ownFiles.existing, ownFiles.names, ownFiles.text],
       nativePackage: () => new Resolver(),
+      nativeBinding: () => parse(),
+      loadedModules: () => loadedModules,
+      promisedFile: () => readFile('data.json'),
+      resolvedFile: () => base(),
       nativeAddon: () => load('./addon.node'),
       otherModule: () => ownFiles.loadOther(),
       unavailableStack: () => {
@@ -251,7 +272,7 @@ it('provides the working directory without looking like Node.js', async () => {
   expect(await Promise.all(directories.map((path) => realpath(path)))).toEqual(
     Array(3).fill(await realpath(directory)),
   )
-  expect(results.looksLikeNode).toEqual(['undefined', 'undefined'])
+  expect(results.looksLikeNode).toEqual(['undefined', false])
 })
 
 it('uses the same path format for the working directory, the file and node:path', () => {
@@ -282,6 +303,10 @@ it('loads the files of a package, and fails for other files', () => {
     largeJson: [10_000, 10_000],
     nativeAddon: { message: 'addon.node is not available in Biome plugins.' },
     nativePackage: { message: 'native is not available in Biome plugins.' },
+    nativeBinding: { message: 'native-binding is not available in Biome plugins.' },
+    loadedModules: [],
+    promisedFile: { message: 'node:fs.promises.readFile is not available in Biome plugins.' },
+    resolvedFile: { message: "Cannot find module './missing'" },
     otherModule: { message: 'require("./require.js") is not available in Biome plugins.' },
     ownFiles: ['1.2.3', [true, false], ['index.js', 'lib', 'index.js'], 'import.meta.url'],
     ownCommonJsFiles: {
