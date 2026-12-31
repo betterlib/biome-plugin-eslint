@@ -36,9 +36,12 @@ const builtinNames = [...builtinModules, 'sea', 'sqlite', 'test', 'test/reporter
   .filter((name) => isBuiltin(name))
 
 const createNodeModule = (id: string) => {
-  const functionNames = Object.entries(Object.getOwnPropertyDescriptors(require(id)))
+  const nodeModule = require(id)
+  const functionNames = Object.entries(Object.getOwnPropertyDescriptors(nodeModule))
     .filter(([, { value }]) => typeof value === 'function')
     .map(([name]) => name)
+  // Libraries read functions from `fs.promises` when they load, even if they never call them.
+  const promiseNames = Object.keys(nodeModule.promises ?? {})
   const shim = partialShims.get(id)
   return `
     const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
@@ -54,6 +57,11 @@ const createNodeModule = (id: string) => {
         enumerable: true,
         value: shim[name] ?? unavailable(${JSON.stringify(`${id}.`)} + name),
       })
+    }
+    if (${promiseNames.length > 0}) {
+      module.exports.promises = Object.fromEntries(
+        ${JSON.stringify(promiseNames)}.map((name) => [name, unavailable(${JSON.stringify(`${id}.promises.`)} + name)]),
+      )
     }
     ${id === 'node:module' ? `module.exports.builtinModules = ${JSON.stringify(builtinModules)}` : ''}`
 }
@@ -87,10 +95,21 @@ export const nodeModules = (onUnavailable: (importer: string, id: string) => voi
 
 const UNAVAILABLE_TYPESCRIPT = 'typescript (not available in Biome plugins)'
 
-// The names that a package exports in Node.js. The config has already loaded it there.
-const getExportNames = async (importer: string, name: string) => {
-  const path = createRequire(importer).resolve(name)
-  return Object.keys(await import(pathToFileURL(path).href)).filter((key) => key !== 'default')
+// The names that a module exports in Node.js. The config has already loaded it there.
+const getExportNames = async (path: string) =>
+  Object.keys(await import(pathToFileURL(path).href)).filter((key) => key !== 'default')
+
+/** Creates a module like the one at `path`, of which every export throws when it is used. */
+const createUnavailableModule = async (path: string, name: string) => `
+  import { createUnavailableError } from ${JSON.stringify(getRuntimePath('shims/unavailable'))}
+  const unavailable = function () { throw createUnavailableError(${JSON.stringify(name)}) }
+  export { ${(await getExportNames(path)).map((key) => `unavailable as ${JSON.stringify(key)}`).join(', ')} }`
+
+// Modules that napi-rs generates throw when they load without their native addon.
+const isNativeBinding = async (path: string, source: string) => {
+  const root = parsePackagePath(path)?.root
+  if (!root || !/\brequire\(\s*(['"])[^'"]+\.node\1\s*\)/.test(source)) return false
+  return 'napi' in JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 }
 
 /**
@@ -102,6 +121,12 @@ const getExportNames = async (importer: string, name: string) => {
 export const missingPackages: Plugin = {
   name: 'missing-packages',
   setup: ({ onLoad, onResolve, resolve }) => {
+    // eslint-plugin-vue only uses TypeScript to read types, but it would make up most of the bundle.
+    onResolve({ filter: /^typescript$/ }, ({ importer }) =>
+      parsePackagePath(importer)?.name === 'eslint-plugin-vue'
+        ? { namespace: 'missing-package', path: UNAVAILABLE_TYPESCRIPT }
+        : undefined,
+    )
     onResolve({ filter: /^[^./]/ }, async ({ path, ...options }) => {
       if (isAbsolute(path) || options.pluginData === missingPackages) return undefined
       const { importer, kind, namespace, resolveDir } = options
@@ -128,11 +153,7 @@ export const missingPackages: Plugin = {
     onLoad({ filter: /.*/, namespace: 'unavailable-package' }, async ({ pluginData }) => {
       const { importer, name } = pluginData as { importer: string; name: string }
       return {
-        contents: `
-          const { createUnavailableError } = require(${JSON.stringify(getRuntimePath('shims/unavailable'))})
-          for (const name of ${JSON.stringify(await getExportNames(importer, name))}) {
-            exports[name] = function () { throw createUnavailableError(${JSON.stringify(name)}) }
-          }`,
+        contents: await createUnavailableModule(createRequire(importer).resolve(name), name),
         resolveDir: dirname(getRuntimePath('runtime')),
       }
     })
@@ -153,7 +174,7 @@ export const missingPackages: Plugin = {
  * // => "\nrequire('./a.js')"
  */
 export const inlineCreateRequire = (source: string) => {
-  const created = String.raw`(?:[\w$]+\.)?createRequire\(import\.meta\.(?:url|filename)\)`
+  const created = String.raw`(?:[\w$]+\.)?createRequire\(import\.meta\.(?:url|filename)\)(?!\s*\.\s*cache\b)`
   const declaration = new RegExp(
     String.raw`\b(?:const|let|var)\s+([\w$]+)\s*=\s*${created}(?!\s*\()\s*;?`,
     'g',
@@ -176,14 +197,16 @@ export const inlineCreateRequire = (source: string) => {
 export const RESOLVE_FUNCTION = '__resolvePackage'
 
 /**
- * Defines the function that replaces `require.resolve` in a module. It knows the packages that the
- * module passes to any function by name, because some modules wrap `require.resolve`.
+ * Defines the function that replaces `require.resolve` in a module. It knows the files that the
+ * module passes to it, and the packages that the module passes to any function by name, because some
+ * modules wrap `require.resolve`.
  */
 export const defineRequireResolve = (path: string, source: string) => {
   if (!/\brequire\.resolve\b/.test(source)) return source
   const { resolve } = createRequire(path)
-  const calls = source.matchAll(/[\w$]\(\s*(['"])((?:@[\w.-]+\/)?[a-z\d][\w.-]*)\1\s*[,)]/g)
-  const names = new Set(Array.from(calls, ([, , name]) => name))
+  const packages = source.matchAll(/[\w$]\(\s*(['"])((?:@[\w.-]+\/)?[a-z\d][\w.-]*)\1\s*[,)]/g)
+  const files = source.matchAll(/\brequire\.resolve\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g)
+  const names = new Set(Array.from([...packages, ...files], ([, , name]) => name))
   const paths = Array.from(names, (name) => {
     try {
       return [name, resolve(name)]
@@ -302,6 +325,10 @@ export const moduleLocations = (outputDirectory: string): Plugin => ({
   setup: ({ onLoad }) => {
     onLoad({ filter: /\.[cm]?[jt]s$/, namespace: 'file' }, async ({ path }) => {
       const source = await readFile(path, 'utf8')
+      if (await isNativeBinding(path, source)) {
+        const contents = await createUnavailableModule(path, parsePackagePath(path)?.name ?? path)
+        return { contents, resolveDir: dirname(path) }
+      }
       const located = parsePackagePath(path)
         ? await embedPackageFiles(
             path,

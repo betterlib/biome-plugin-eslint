@@ -127,6 +127,25 @@ const universalEslint: Plugin = {
   },
 }
 
+// In Node.js, these parsers look for the copy that ESLint uses. ESLint cannot use the scopes that an
+// older copy creates.
+const scopesForComponentParsers: Plugin = {
+  name: 'scopes-for-component-parsers',
+  setup: ({ onResolve, resolve }) => {
+    onResolve({ filter: /^eslint-scope$/ }, async ({ importer, kind, resolveDir }) => {
+      if (!/[\\/](?:astro|svelte|vue)-eslint-parser[\\/]/.test(importer)) return undefined
+      const eslint = await resolve('eslint/universal', { importer, kind, resolveDir })
+      if (eslint.errors.length > 0) return undefined
+      const { errors, path } = await resolve('eslint-scope', {
+        importer: eslint.path,
+        kind,
+        resolveDir: dirname(eslint.path),
+      })
+      return errors.length > 0 ? undefined : { path }
+    })
+  },
+}
+
 // Every thread parses the whole bundle, and a string parses much faster than an object literal.
 const largeJson: Plugin = {
   name: 'large-json',
@@ -272,6 +291,7 @@ export const bundlePlugin = async ({
       babelInsteadOfHermes,
       unminifiedEsquery,
       universalEslint,
+      scopesForComponentParsers,
       missingPackages,
       onlyCoreRules(coreRules),
       coreRulesForPlugins,
