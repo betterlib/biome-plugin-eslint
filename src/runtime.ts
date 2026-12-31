@@ -1,6 +1,7 @@
 import { ast, defineRule, registerDiagnostic } from '@biomejs/runtime/plugin'
 import { Linter } from 'eslint/universal'
 import { normalize } from 'pathe'
+import { parseComponentScripts } from './component-parsers'
 import { addEmbeddedCodeRule, isPartOfComponent, isReliableRule } from './embedded-code'
 import { createLoopDetection } from './fixes'
 import { toBiomeSeverity } from './severity'
@@ -99,7 +100,7 @@ export const createEslintRule = (
 ) => {
   const linter = new Linter({ cwd: cwd() })
   const configs = addEmbeddedCodeRule(
-    trackRules(disableTypeInformation([config].flat()), disabledRules),
+    trackRules(parseComponentScripts(disableTypeInformation([config].flat())), disabledRules),
   )
   const verify = createVerify(linter, configs, disabledRules)
   const isLoop = createLoopDetection()
