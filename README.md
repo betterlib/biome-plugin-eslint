@@ -77,6 +77,17 @@ TypeScript support is experimental. Set up [typescript-eslint](https://typescrip
 - Every run takes about 10 seconds longer, because the plugin contains the TypeScript compiler. It then checks files much more slowly than ESLint in Node.js.
 - Rules that need type information are left out. The parser options `project` and `projectService` have no effect.
 
+## Vue, Svelte and Astro
+
+Biome passes only the scripts of `.vue`, `.svelte` and `.astro` files to plugins, not the templates. To avoid wrong reports about variables that a template uses:
+
+- `no-unused-vars` and similar rules treat all top-level variables of a script as used. They still report unused variables inside functions.
+- `no-undef`, `no-unassigned-vars` and `prefer-const` are turned off in these files.
+
+Files that contain only a script, such as `.svelte.js`, are checked completely.
+
+Parsers and plugins for these files, such as `vue-eslint-parser` and `eslint-plugin-vue`, do not work, because they need the whole file. With `vue-eslint-parser`, ESLint reports nothing for `.vue` files.
+
 ## Memory
 
 Biome loads the plugin once per thread and uses one thread per CPU by default, so memory grows with the number of threads. Plugins that contain the TypeScript compiler, such as typescript-eslint and `eslint-plugin-sonarjs`, need about 1 GB per thread.
