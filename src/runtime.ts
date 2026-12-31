@@ -1,6 +1,7 @@
 import { ast, defineRule, registerDiagnostic } from '@biomejs/runtime/plugin'
 import { Linter } from 'eslint/universal'
 import { normalize } from 'pathe'
+import { addEmbeddedCodeRule, isPartOfComponent, isReliableRule } from './embedded-code'
 import { createLoopDetection } from './fixes'
 import { toBiomeSeverity } from './severity'
 import { cwd } from './shims/process'
@@ -43,7 +44,8 @@ type ConfigArrayLinter = {
 }
 
 /**
- * Returns `linter.verify()` for a fixed config, without the disabled rules and those that fail.
+ * Returns `linter.verify()` for a fixed config, without the disabled rules, those that fail and those
+ * that are not reliable for a part of a component.
  *
  * ESLint does not report comments for rules that the filter leaves out as unused, but does so for
  * rules that a config turns off.
@@ -63,9 +65,10 @@ const createVerify = (linter: Linter, configs: Linter.Config[], disabledRules: s
       return verifyWithConfigArray.call(linter, text, configArray, ...rest)
     }
   }
-  return (text: string, filename: string) =>
+  return (text: string, filename: string, isPart: boolean) =>
     skipFailingRules((isWorking) => {
-      const ruleFilter = (rule: { ruleId: string }) => !disabled.has(rule.ruleId) && isWorking(rule)
+      const ruleFilter = (rule: { ruleId: string }) =>
+        !disabled.has(rule.ruleId) && isReliableRule(rule.ruleId, isPart) && isWorking(rule)
       // `ruleFilter` is missing from ESLint's types for `verify()`.
       const options = { filename, ruleFilter }
       return linter.verify(text, activeConfigs, options)
@@ -95,17 +98,23 @@ export const createEslintRule = (
   { disabledRules = [] }: EslintRuleOptions = {},
 ) => {
   const linter = new Linter({ cwd: cwd() })
-  const configs = trackRules(disableTypeInformation([config].flat()), disabledRules)
+  const configs = addEmbeddedCodeRule(
+    trackRules(disableTypeInformation([config].flat()), disabledRules),
+  )
   const verify = createVerify(linter, configs, disabledRules)
   const isLoop = createLoopDetection()
   return defineRule({
     query,
-    run: (rootNode, { filePath }) => {
+    run: (rootNode, { filePath, sourceType }) => {
       unfinishedFile = filePath
       try {
         const source = restoreSource(rootNode)
         // `node:path` and `process.cwd()` use slashes here, so rules expect them in the file name too.
-        const { failures, limitations, messages } = verify(source.text, normalize(filePath))
+        const { failures, limitations, messages } = verify(
+          source.text,
+          normalize(filePath),
+          isPartOfComponent(sourceType),
+        )
         for (const [ruleId, error] of failures) {
           const reason = error instanceof Error ? error.message : error
           const text = `Rule "${ruleId}" failed: ${reason}`

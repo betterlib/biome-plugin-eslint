@@ -15,9 +15,10 @@ export const createPluginProject = async (
   root: string,
   contents: string,
   files: Record<string, string>,
+  { biomeConfig = {}, coreRules = ['no-undef', 'no-var'] } = {},
 ) => {
   await writeFiles(root, {
-    'biome.json': JSON.stringify({ root: true, plugins: ['./plugin.js'] }),
+    'biome.json': JSON.stringify({ root: true, plugins: ['./plugin.js'], ...biomeConfig }),
     'package.json': JSON.stringify({ type: 'module' }),
     ...Object.fromEntries(
       Object.entries(files).map(([path, contents]) => [`src/${path}`, contents]),
@@ -25,7 +26,7 @@ export const createPluginProject = async (
   })
   await bundlePlugin({
     contents: `import { createEslintRule } from ${JSON.stringify(getRuntimePath('runtime'))}\nexport { eslintLimit } from ${JSON.stringify(getRuntimePath('runtime'))}\n${contents}`,
-    coreRules: ['no-undef', 'no-var'],
+    coreRules,
     outfile: join(root, 'plugin.js'),
     resolveDir: root,
   })
