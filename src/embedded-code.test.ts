@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { lintWithBiome } from './lint-with-biome'
 import { createPluginProject } from './test-utils'
@@ -12,7 +13,8 @@ const coreRules = [
   'no-useless-assignment',
   'no-var',
   'prefer-const',
-]
+  // Older versions of ESLint lack `no-unassigned-vars`.
+].filter((rule) => builtinRules.has(rule))
 
 const files = {
   'component.astro': '---\nconst x = 1\nvar y = 2\n---\n<p>{x}{y}</p>\n',
