@@ -79,7 +79,7 @@ TypeScript support is experimental. Set up [typescript-eslint](https://typescrip
 
 ## Vue, Svelte and Astro
 
-Biome passes only the scripts of `.vue`, `.svelte` and `.astro` files to plugins, not the templates. To avoid wrong reports about variables that a template uses:
+Biome passes only the scripts of `.vue`, `.svelte` and `.astro` files to plugins, not the templates. If a file has several scripts, it passes only the first one, unless you set `html.experimentalFullSupportEnabled` to `true` in `biome.json`. To avoid wrong reports about variables that a template uses:
 
 - `no-unused-vars` and similar rules treat all top-level variables of a script as used. They still report unused variables inside functions.
 - `no-undef`, `no-unassigned-vars` and `prefer-const` are turned off in these files.
